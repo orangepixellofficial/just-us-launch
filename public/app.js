@@ -1,0 +1,343 @@
+import {mountChat11,trackerToday,trackerDateError,relationshipStats,iconMarkup} from './chat11.js';
+import {temporaryPasswordOk,newPasswordOk,temporaryHint,passwordHint} from './password-policy.js';
+const $=id=>globalThis.document?.getElementById(id),app=$('app'),cfg=globalThis.window?.JUST_US_CONFIG||{};
+const minimumPassword=12;
+const permanentHint=passwordHint.replace('at least 6','at least '+minimumPassword);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const brand='<div class="brand"><img class="brand-logo" src="just-us-logo.webp" alt="" width="48" height="35"><div>Just <span>Us</span><small>ORANGE PIXEL</small></div></div>';
+const themeButton='<button class="theme-button quiet" data-theme-button type="button" aria-label="Change theme"></button>';
+function readTheme(){try{return localStorage.getItem("justus-chat-theme")==="dark"?"dark":"light"}catch{return globalThis.document?.documentElement?.dataset.theme==="dark"?"dark":"light"}}
+function applyTheme(theme){const doc=globalThis.document;if(!doc)return;doc.documentElement.dataset.theme=theme;doc.querySelector('meta[name="theme-color"]')?.setAttribute("content",theme==="dark"?"#101010":"#FFFFFF");doc.querySelectorAll("[data-theme-button]").forEach(b=>{b.innerHTML=iconMarkup(theme==="dark"?"sun":"moon");b.setAttribute("aria-label",theme==="dark"?"Use light theme":"Use dark theme");b.title=b.getAttribute("aria-label")})}
+function bindTheme(){applyTheme(readTheme());app?.querySelectorAll("[data-theme-button]").forEach(b=>b.onclick=()=>{const theme=readTheme()==="dark"?"light":"dark";try{localStorage.setItem("justus-chat-theme",theme)}catch{}applyTheme(theme)})}
+if(app)applyTheme(readTheme());
+const privacyLink='<a class="privacy-link" href="/privacy.html">Privacy Policy</a>';
+const legal='<button data-dialog="terms" class="link" type="button">Terms</button>'+privacyLink;
+const authLegal=legal.replace('href="/privacy.html"','href="/privacy.html" target="_blank" rel="noopener noreferrer"');
+const footer='<footer class="foot"><span class="foot-company"><span>Powered by</span><img src="orange-pixel.webp" alt="Orange Pixel" width="132" height="27"></span><span class="foot-legal">'+legal+'</span></footer>';
+let user,state,poll=null,screenVersion=0,refreshing=false,loading=false,chatDispose=null;
+const adminRoute=()=>globalThis.location?.pathname==='/admin';
+const signedOutScreen=()=>adminRoute()?adminLogin():landing();
+const PLANS={trial:{name:'Premium trial'},basic:{name:'Basic'},premium:{name:'Premium'}};
+const formatDate=d=>d?new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—';
+const days=d=>Math.max(0,Math.ceil((new Date(d).getTime()-Date.now())/86400000));
+function show(html,cls=''){if(chatDispose){chatDispose();chatDispose=null}clearInterval(poll);poll=null;screenVersion++;app.className=cls;app.innerHTML=html;app.querySelectorAll('[data-dialog]').forEach(b=>b.onclick=()=>$(b.dataset.dialog).showModal());bindTheme();}
+globalThis.document?.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>$(b.dataset.close).close());
+function nav(){return '<nav class="nav">'+brand+'<div class="nav-actions"><button id="home" class="quiet">Home</button><button id="navLogin" class="secondary">Chat login</button>'+themeButton+'</div></nav>'}
+function bindNav(){if($('home'))$('home').onclick=()=>user?dashboard():landing();if($('navLogin'))$('navLogin').onclick=()=>user?dashboard():chatLogin()}
+function status(s){if($('statusMsg')){$('statusMsg').hidden=false;$('statusMsg').textContent=s}}
+const statusBox='<p id="statusMsg" class="status" role="status"></p>';
+function authShell(inner){show(nav()+'<div class="auth-wrap"><div class="auth-shell"><aside class="auth-art"><div class="art-shape"><img src="just-us-logo.webp" alt="" width="220" height="160"></div><div class="auth-art-copy"><h2>A space for two.</h2><p>Your moments. Together.</p></div></aside><section class="auth-panel">'+inner+statusBox+authLegal+'</section></div></div>'+footer);bindNav()}
+function panel(inner,wide=false){show(nav()+'<div class="center-wrap"><section class="panel'+(wide?' wide':'')+'">'+inner+statusBox+(user?'<div class="divider"></div>'+(!adminRoute()&&state?.eligible?'<button class="quiet" id="panelFeedback">Send feedback</button>':'')+'<button class="quiet" id="logout">Sign out</button>':'')+'</section></div>'+footer);bindNav();if($('panelFeedback'))$('panelFeedback').onclick=feedbackDialog;if($('logout'))$('logout').onclick=logout}
+function planCards(){
+ return '<div class="plans"><article class="plan-card featured"><h3>Free trial</h3><div class="price">₹0 <small>/ 10 days</small></div><p>Full Premium experience for both of you.</p><ul><li>Two separate accounts</li><li>Photo and voice notes</li><li>Audio &amp; video calls</li><li>Reactions, habits and Together</li><li>No payment or card</li></ul><button id="trial">Start free trial</button></article><article class="plan-card"><h3>Basic</h3><div class="price">₹99 <small>/ 30 days</small></div><p>Stay connected.</p><ul><li>Text and photo sharing</li><li>Reactions, read receipts and online status</li><li>Edit, delete and safety controls</li></ul><button class="secondary" id="basicInfo">Planned upgrade</button></article><article class="plan-card"><h3>Premium</h3><div class="price">₹199 <small>/ 30 days</small></div><p>Make the space your own.</p><ul><li>Everything in Basic</li><li>Voice notes, audio and video calls</li><li>Habits, shared goal and anniversary</li></ul><button class="secondary" id="premiumInfo">Planned upgrade</button></article></div>'
+}
+function landing(){
+ show('<nav class="nav aurora-nav">'+brand+'<div class="nav-actions"><button class="quiet" id="goPlans">Plans</button><button class="secondary" id="navLogin">Chat login</button>'+themeButton+'</div></nav><main class="wrap aurora-landing"><section class="hero"><div class="hero-copy"><div class="welcome-brand"><img src="just-us-logo.webp" alt="" width="150" height="107"><span>Just Us</span></div><h1>A space for two.</h1><p>Your moments. Together.</p><div class="actions"><button id="getStarted">Get started</button><button class="secondary" id="heroLogin">Log in</button></div><button class="quiet partner-entry" id="partnerStart">Join your partner</button><p class="hint">10 days free · No card · Adults 18+</p><p class="landing-privacy">'+privacyLink+'</p></div><div class="visual" aria-label="Illustration of the Just Us chat interface"><div class="phone"><div class="phone-head"><div class="avatar">A</div><div><b>Alex</b><br><small><span class="preview-dot"></span> Online now</small></div><div class="preview-call">'+iconMarkup('video')+'</div></div><div class="preview-icon-row" aria-hidden="true">'+['habits','heart','history','bell','plan','shield','chat','logout'].map(iconMarkup).join('')+'</div><div class="preview-date">Today</div><div class="bubble theirs">Hey! Are you free later? 😊</div><div class="bubble mine">Yes! What do you have in mind?<small>10:05 · ✓✓</small></div><div class="bubble theirs">Movie night? Just the two of us.</div><div class="bubble mine">Perfect! 💛</div><div class="phone-compose"><span>Message…</span><span class="preview-send">'+iconMarkup('send')+'</span></div></div></div></section><section class="feature-strip" aria-label="What you can do"><article><span class="feature-icon">'+iconMarkup('chat')+'</span><div><h3>Just the two of you</h3><p>Messages, photos and reactions.</p></div></article><article><span class="feature-icon">'+iconMarkup('video')+'</span><div><h3>Hear each other</h3><p>Voice notes and audio or video calls.</p></div></article><article><span class="feature-icon">'+iconMarkup('heart')+'</span><div><h3>Grow together</h3><p>Shared habits, goals and your day count.</p></div></article></section><section id="plans"><div class="section-head"><div><h2>Make it your space.</h2><p class="muted">Try the full experience free. Paid upgrades are planned, not yet available.</p></div></div>'+planCards()+'</section><section class="about-orange" id="about-orange-pixel" aria-labelledby="about-orange-title"><div class="about-orange-logo"><img src="orange-pixel.webp" alt="Orange Pixel" width="440" height="89" loading="lazy"></div><div class="about-orange-copy"><h2 id="about-orange-title">About Orange Pixel</h2><p>Orange Pixel is a technology startup focused on AI-powered digital products, web development and automation. Just Us is a product of Orange Pixel.</p></div></section></main>'+footer);
+ $('goPlans').onclick=$('getStarted').onclick=()=>$('plans').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});$('navLogin').onclick=$('heroLogin').onclick=chatLogin;$('partnerStart').onclick=partnerSetup;$('trial').onclick=()=>emailSignup();$('basicInfo').onclick=()=>upgradeInfo('basic');$('premiumInfo').onclick=()=>upgradeInfo('premium');
+}
+async function localRequest(path,body){
+ let res;try{res=await fetch(path,{credentials:'same-origin',...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})}catch{throw Error('Connection unavailable. Try again.')}
+ let data;try{data=await res.json()}catch{throw Error('Open the updated local server first.')}
+ if(!res.ok){const e=Error(data.error||'Request failed.');e.code=data.code;throw e}
+ return data;
+}
+async function rpc(name,args={}){
+ if(!user?.id)throw Error('Please sign in again.');
+ const id=user.id;
+ try{const result=await localRequest('/api/rpc',{name,args,userId:id});if(user?.id!==id)throw Error('Account changed.');return result.data}
+ catch(e){if(e.code==='SESSION_ENDED'&&user?.id===id){user=null;state=null;(adminRoute()?adminLogin:chatLogin)();status('Your session ended. Please sign in again.')}throw e}
+}
+async function busy(button,fn){if(button)button.disabled=true;try{await fn()}catch(e){status(e?.message||'Something went wrong.')}finally{if(button)button.disabled=false}}
+async function api(body){let res;try{res=await fetch('/api/chat-auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch{throw Error('Local login server unavailable.')};let data;try{data=await res.json()}catch{throw Error('Run npm run dev in the new project folder.')};if(!res.ok){const e=Error(data.error||'Request failed.');e.code=data.code;throw e}return data}
+function authForm(id,inner,submit){authShell('<form id="'+id+'">'+inner+'</form>');$(id).onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button[type=submit]'),submit)}}
+function emailSignup(){
+ authForm('emailForm','<p class="step-label">INVITATION-ONLY BETA</p><h1>Verify your email</h1><p class="muted">Ask Orange Pixel to approve your email first. If approved, an email code will allow you to set up your own login.</p><label for="email">Email address</label><input type="email" id="email" autocomplete="email" required><button class="primary" type="submit">Send verification code</button><button type="button" class="link" id="accountSignIn">Already registered? Account sign in</button>',async()=>{
+  const email=$('email').value.trim();await localRequest('/api/session',{action:'email-code',email});emailCode(email);
+ });$('accountSignIn').onclick=emailLogin;
+}
+function emailCode(email){
+ authForm('emailCodeForm','<h1>Check your email</h1><p class="muted">If your account is approved, a verification code will arrive. Enter it here.</p><label for="emailCode">Email verification code</label><input id="emailCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" required><button class="primary" type="submit">Verify email</button><button class="link" type="button" id="emailStart">Use another email</button>',async()=>{
+  const data=await localRequest('/api/session',{action:'verify-code',email,code:$('emailCode').value.trim()});user=data.user;const st=await rpc('ju10_status');if(st.username&&st.owner)ownerPasswordRecovery();else await dashboard();
+ });$('emailStart').onclick=emailSignup;
+}
+function ownerPasswordRecovery(){
+ authForm('recoverOwner','<h1>Email verified</h1><p class="muted">Choose a new chat password, or continue to your space.</p><label for="newPw">New password</label><input id="newPw" type="password" autocomplete="new-password" required><label for="confirmNew">Confirm password</label><input id="confirmNew" type="password" autocomplete="new-password" required><button type="submit">Update password</button><button type="button" class="link" id="continueSpace">Continue to chat</button>',async()=>{
+ const pw=$('newPw').value;if(!newPasswordOk(pw,minimumPassword)||pw!==$('confirmNew').value)throw Error('Choose a unique password of at least 12 characters and confirm it.');
+ await localRequest('/api/session/password',{userId:user.id,password:pw});await dashboard();
+ });$('continueSpace').onclick=dashboard;
+}
+function emailLogin(){
+ authForm('emailLogin','<h1>Account sign in</h1><p class="muted">Use your verified email for initial setup or account recovery.</p><label for="email">Email</label><input id="email" type="email" autocomplete="email" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" class="primary">Sign in</button><button class="link" type="button" id="emailStart">Verify email instead</button>',async()=>{
+  const data=await localRequest('/api/session',{action:'email-login',email:$('email').value.trim(),password:$('password').value});user=data.user;await dashboard();
+ });$('emailStart').onclick=emailSignup
+}
+function chatLogin(){
+ authForm('login','<h1>Welcome back.</h1><p class="muted">Log in to your private space.</p><label for="username">Username or email</label><input id="username" autocomplete="username" required placeholder="Your chat username"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button class="primary" type="submit">Log in</button><div class="actions"><button type="button" class="link" id="activate">First-time partner setup</button><button type="button" class="link" id="ownerRecovery">Verify approved email</button></div>',async()=>{
+  const name=$('username').value.trim();if(name.includes('@')){const data=await localRequest('/api/session',{action:'email-login',email:name,password:$('password').value});user=data.user;await dashboard();return}if(!/^[A-Za-z0-9_]{3,24}$/.test(name))throw Error('Enter your own username (3–24 letters, numbers or underscores).');
+  const data=await api({action:'login',username:name,password:$('password').value});
+  if(!data.user?.id)throw Error('Restart the updated server.');user=data.user;await dashboard();
+ });$('activate').onclick=partnerSetup;if($('ownerRecovery'))$('ownerRecovery').onclick=emailSignup
+}
+function adminLogin(){
+ show('<div class="adm-login"><section class="adm-login-card"><div class="adm-brand-row">'+brand+themeButton+'</div><h1>Operator sign in</h1><form id="adminLoginForm"><label for="adminEmail">Email</label><input id="adminEmail" type="email" autocomplete="username" required><label for="adminPw">Password</label><input id="adminPw" type="password" autocomplete="current-password" required><button type="submit" class="primary">Sign in</button></form>'+statusBox+'<a href="/">Return to Just Us</a></section></div>');
+ $('adminLoginForm').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{
+  const data=await localRequest('/api/session',{action:'email-login',email:$('adminEmail').value.trim(),password:$('adminPw').value});
+  user=data.user;await dashboard();
+ })};
+}
+async function adminMfa(){
+ panel('<h1>Operator verification</h1><p>Use your authenticator app. No SMS or payment is required.</p><div id="mfaArea"></div>');
+ const area=$('mfaArea');
+ const call=data=>localRequest('/api/session/mfa',{userId:user.id,...data});
+ try{
+  const result=await call({action:'list'});
+  if(!area.isConnected)return;
+  const verify=(factorId,secret=null)=>{
+   area.innerHTML=(secret?'<p>In your authenticator app, add a time-based account with this setup key. Keep it private.</p><code id="mfaSecret"></code>':'')+'<form id="mfaVerify"><label for="mfaCode">Authenticator code</label><input id="mfaCode" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" required><button type="submit">Verify</button></form>';
+   if(secret)$('mfaSecret').textContent=secret;
+   $('mfaVerify').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{const data=await call({action:'verify',factorId,code:$('mfaCode').value.trim()});user=data.user;await dashboard()})};
+  };
+  if(result.factors.length===1)verify(result.factors[0].id);
+  else if(result.factors.length>1){
+   area.innerHTML='<label for="factorChoice">Authenticator</label><select id="factorChoice"></select><button id="chooseFactor">Continue</button>';
+   for(const factor of result.factors){const option=document.createElement('option');option.value=factor.id;option.textContent=factor.name;$('factorChoice').append(option)}
+   $('chooseFactor').onclick=()=>verify($('factorChoice').value);
+  }else{
+   area.innerHTML='<p>First-time enrollment requires a private operator setup token from the server environment. Never share it.</p><form id="mfaEnroll"><label for="enrollToken">Operator setup token</label><input type="password" id="enrollToken" autocomplete="off" required><button type="submit">Set up authenticator</button></form>';
+   $('mfaEnroll').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{const f=await call({action:'enroll',enrollToken:$('enrollToken').value});verify(f.factorId,f.secret)})}
+  }
+ }catch(e){status(e.message)}
+}
+const consentFields='<label class="check"><input type="checkbox" id="adult" required> I am at least 18 years old.</label><label class="check"><input type="checkbox" id="termsAgree" required> I accept the beta terms independently.</label><label class="check"><input type="checkbox" id="privacyAgree" required> I have read the Privacy Policy.</label><p class="consent-policy"><a class="privacy-link" href="/privacy.html" target="_blank" rel="noopener noreferrer">Read Privacy Policy</a></p>';
+function partnerSetup(){
+ authForm('activateForm','<p class="step-label">FIRST-TIME PARTNER SETUP</p><h1>Your own login.</h1><p class="muted">Ask the space owner for the username and one-time temporary password. Choose a new password only you know.</p><label for="username">Your partner username (not the owner’s)</label><input placeholder="Username the owner reserved for you" id="username" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="username"><label for="temp">Temporary password</label><input id="temp" type="password" required autocomplete="off"><p class="hint">Enter your own partner username and the temporary password the owner chose. Do not enter their personal login password.</p><label for="display">Your display name</label><input id="display" minlength="2" maxlength="40" required><label for="password">New password</label><input id="password" type="password" autocomplete="new-password" required><p class="hint">'+minimumPassword+' or more characters. Numbers-only, letters-only or mixed text are allowed. Use a long, unique password.</p><label for="confirmPw">Confirm password</label><input id="confirmPw" type="password" autocomplete="new-password" required>'+consentFields+'<button type="submit" class="primary">Activate my account</button>',async()=>{
+  if(user)throw Error('Sign out of the owner account before partner activation.');
+  const pw=$('password').value,temp=$('temp').value;if(!temporaryPasswordOk(temp))throw Error('Temporary password: '+temporaryHint);if(!newPasswordOk(pw,minimumPassword))throw Error('New password: '+permanentHint);if(pw!==$('confirmPw').value)throw Error('Passwords must match.');if(pw===temp)throw Error('Choose a different permanent password.');
+  await api({action:'activate',username:$('username').value,temp,display:$('display').value,password:pw,adult:$('adult').checked,terms:$('termsAgree').checked,privacy:$('privacyAgree').checked});
+  chatLogin();status('Account activated. Sign in using your new password.');
+ })
+}
+function ownerConsent(){
+ authForm('ownerConsent','<p class="step-label">STEP 2 · ACCOUNT CONSENT</p><h1>Make it yours.</h1><label for="display">Display name</label><input id="display" minlength="2" maxlength="40" required>'+consentFields+'<button type="submit" class="primary">Continue</button><button type="button" class="link" id="logout">Sign out</button>',async()=>{
+  await rpc('ju10_owner_consent',{p_name:$('display').value,p_adult:$('adult').checked,p_terms:$('termsAgree').checked,p_privacy:$('privacyAgree').checked});await dashboard()
+ });$('logout').onclick=logout
+}
+function chooseUsername(){
+ let passwordSaved=false;
+ authForm('usernameForm','<p class="step-label">STEP 3 · CHAT LOGIN</p><h1>Choose your login.</h1><p class="muted">You will use this username and password for chat. The username is permanent during this beta.</p><label for="currentPw">Current password (if you signed in with one)</label><input id="currentPw" type="password" autocomplete="current-password"><label for="username">Username</label><input id="username" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="username"><label for="password">New password</label><input id="password" type="password" autocomplete="new-password" required><p class="hint">'+minimumPassword+' or more characters. Numbers-only, letters-only or mixed text are allowed. Use a long, unique password.</p><label for="confirmPw">Confirm password</label><input id="confirmPw" type="password" autocomplete="new-password" required><button type="submit" class="primary">Save my login</button><button type="button" class="link" id="logout">Sign out</button>',async()=>{
+  if(!passwordSaved){const pw=$('password').value;if(!newPasswordOk(pw,minimumPassword))throw Error(permanentHint);if(pw!==$('confirmPw').value)throw Error('Passwords must match.');await localRequest('/api/session/password',{userId:user.id,password:pw,currentPassword:$('currentPw').value});passwordSaved=true;for(const id of ['password','confirmPw']){const el=$(id);el.value='';el.required=false;el.disabled=true;el.placeholder='Password saved';}}
+  try{await rpc('ju10_choose_username',{p_name:$('username').value})}catch(e){throw Error('Password saved. '+e.message)}
+  const next=await rpc('ju10_status');
+  if(next.owner&&!next.has_trial){await rpc('ju10_start_trial')}
+  await dashboard();
+ });$('logout').onclick=logout
+}
+async function logout(){try{await localRequest('/api/session/logout',{userId:user?.id||null})}catch(e){if(e.code!=='SESSION_ENDED'){if(chatDispose){chatDispose();chatDispose=null}user=null;state=null;(adminRoute()?adminLogin:chatLogin)();status('Local connection unavailable. Restart the server before signing in.');return}}user=null;state=null;signedOutScreen()}
+async function dashboard(){
+ if(!user){signedOutScreen();return}
+ try{state=await rpc('ju10_status');
+  if(adminRoute()){
+   if(state.admin===true){if(state.mfa_required)return adminMfa();if(state.mfa_approval_required){panel('<h1>Authenticator approval pending</h1><p>Your second factor was verified. The Supabase project operator must approve this factor in SQL before the admin dashboard can open.</p><button id="retry">Check approval</button>');$('retry').onclick=dashboard;return}return adminDashboard()}
+   panel('<h1>Access denied</h1><p>This account is not authorized for operator access.</p>');return;
+  }
+  if(state.admin===true){panel('<h1>Chat account unavailable</h1><p>This account is not a chat participant. Sign out to use another account.</p>');return}
+
+  if(!state.eligible){if(state.internal){panel('<h1>Account unavailable</h1><p>Ask the operator for assistance.</p>');return}return ownerConsent()}
+  if(!state.username)return chooseUsername();
+  if(!state.has_trial&&state.owner){panel('<h1>Start your 10-day trial</h1><p>One trial per owner. No payment or automatic renewal.</p><button id="startTrial">Activate free trial</button>');$('startTrial').onclick=()=>busy($('startTrial'),async()=>{await rpc('ju10_start_trial');await dashboard()});return}
+  if(!state.space){if(state.owner&&state.active){panel('<h1>Open your private space</h1><p>Your active trial or grant will not be extended.</p><button id="reopen">Create new space</button>');$('reopen').onclick=()=>busy($('reopen'),async()=>{await rpc('ju10_start_trial');await dashboard()});return}return expired()}
+  if(!state.active)return expired();
+  if(state.owner&&!state.partner&&state.member_count===1)return connect();
+  if(state.access&&state.partner)return chat();
+  panel('<h1>Waiting for the other account</h1><p>Both participants must complete the current independent consent and account setup.</p><button id="retry">Check again</button><button id="safety" class="quiet">Safety</button>');$('retry').onclick=dashboard;$('safety').onclick=safetyDialog;
+ }catch(e){if(e.code==='SESSION_ENDED')return;panel('<h1>Connection unavailable</h1><p class="muted">Try reconnecting. Your account and messages are unchanged.</p><button id="retry">Try again</button>');status(e.message);$('retry').onclick=dashboard}
+}
+function connect(temp=null,justReserved=null){
+ panel('<p class="ready">✓ '+esc(PLANS[state.plan]?.name||'Active')+' · '+days(state.valid_until)+' days remaining</p><h1>Set up two accounts</h1><p>Keep your login private. Create a username for your partner and share their temporary password privately.</p><div class="account-card"><h3>Your account</h3><strong>'+esc(state.username)+'</strong><p class="hint">Your own password is set. Email is for owner recovery only.</p></div><div class="account-card"><h3>Partner account</h3>'+(state.pending?'<p class="notice">Waiting for '+esc(state.pending)+' · expires '+esc(formatDate(state.pending_until))+'</p>':'')+(temp?'<p class="hint">Send username <b>'+esc(justReserved)+'</b> and this one-time temporary password. It is shown only now.</p><div class="temp" id="tokenText">••••••••••••••••</div><div class="actions"><button class="secondary" id="copyToken">Copy temporary password</button><button class="quiet" id="revealToken">Show password</button></div><p class="hint">They open First-time partner setup, enter these details and choose their own password. No email or room code.</p>':'<form id="partnerForm"><label for="partnerUser">Partner username</label><input id="partnerUser" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="off" value="'+esc(state.pending||'')+'"><p class="hint">A secure random one-time password will be created for you. Share it privately with your partner. It expires in 1 hour.</p><button type="submit" class="primary">'+(state.pending?'Replace temporary password':'Create partner login')+'</button></form>')+'</div><div class="stack"><button id="check" class="secondary">Check partner connection</button>'+(state.pending?'<button id="cancel" class="quiet">Cancel pending partner setup</button>':'')+'<button id="plan" class="quiet">View plan</button><button id="safety" class="quiet">Safety</button></div>');
+ if($('partnerForm'))$('partnerForm').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{const u=$('partnerUser').value.trim().toLowerCase();const t=await rpc('ju15_create_partner_invite',{p_username:u});state=await rpc('ju10_status');connect(t,u)})};
+ if($('copyToken'))$('copyToken').onclick=async()=>{try{await navigator.clipboard.writeText(temp);status('Temporary password copied. Share it with the intended partner only.')}catch{status('Use Show password to copy it manually.')}};
+ if($('revealToken'))$('revealToken').onclick=()=>{const visible=$('revealToken').textContent==='Hide password';$('tokenText').textContent=visible?'••••••••••••••••':temp;$('revealToken').textContent=visible?'Show password':'Hide password'};
+ if($('cancel'))$('cancel').onclick=()=>busy($('cancel'),async()=>{await rpc('ju10_cancel_partner');await dashboard()});$('check').onclick=dashboard;$('safety').onclick=safetyDialog;$('plan').onclick=planScreen;
+ const version=screenVersion;poll=setInterval(async()=>{try{const next=await rpc('ju10_status');if(version===screenVersion&&(next.partner||!next.active))await dashboard()}catch{}},5000);
+}
+function instagram(){const raw=cfg.instagramUrl||'';try{const u=new URL(raw);if(u.protocol==='https:'&&['instagram.com','www.instagram.com'].includes(u.hostname))return u.href}catch{}return null}
+function upgradeInfo(plan){const url=instagram();panel('<h1>'+esc(PLANS[plan]?.name||'Plan')+'</h1><p>Paid upgrades are planned, not available for purchase. No payment is collected during this beta.</p>'+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Contact Orange Pixel on Instagram</a>':'<p class="hint">The operator has not configured an Instagram contact link yet.</p>')+'<div class="divider"></div><button id="back" class="secondary">Back</button>');$('back').onclick=()=>user?dashboard():landing()}
+function planScreen(){panel('<h1>Your plan</h1><div class="plan-info"><div><strong>'+esc(PLANS[state.plan]?.name||'Trial')+'</strong><small>'+formatDate(state.valid_until)+'</small></div><b>'+days(state.valid_until)+' days</b></div><p>Basic ₹99/30 days · Premium ₹199/30 days. Planned prices only; no live checkout.</p><div class="stack"><button id="upgrade" class="secondary">Contact about upgrade</button><button id="back">Back</button></div>');$('upgrade').onclick=()=>upgradeInfo('premium');$('back').onclick=dashboard}
+function expired(){panel('<h1>'+(state.suspended?'Account paused':state.has_trial?'Your access has ended':'Connection unavailable')+'</h1><p>Chat access is paused. Existing messages are not erased by trial expiry. No charge or automatic renewal will occur.</p><div class="stack"><button id="upgrade">Contact about upgrade</button><button id="retry" class="secondary">Check access again</button>'+(state.space?'<button id="safety" class="quiet">Safety / close space</button>':'')+'</div><p class="hint">Basic ₹99 and Premium ₹199 for 30 days are planned. Actual payments are not enabled.</p>');$('upgrade').onclick=()=>upgradeInfo('premium');$('retry').onclick=dashboard;if($('safety'))$('safety').onclick=safetyDialog}
+// Admin presentation only. All reads and changes still use the admin-checked RPCs.
+export function adminAccess(row,now=Date.now()){
+ if(row.suspended)return 'suspended';
+ if(Date.parse(row.trial_until)>now)return 'trial';
+ if(Date.parse(row.paid_until)>now&&['basic','premium'].includes(row.paid_plan))return row.paid_plan;
+ return 'expired';
+}
+export function adminSummary(rows,reports,now=Date.now()){
+ const counts={owners:rows.length,trial:0,basic:0,premium:0,suspended:0,expired:0,paired:0,pending:0};
+ for(const row of rows){counts[adminAccess(row,now)]++;if(row.partner)counts.paired++}
+ counts.pending=reports.filter(r=>!r.reviewed_at).length;return counts;
+}
+export function adminFilter(rows,query='',filter='all',now=Date.now()){
+ const term=query.trim().toLowerCase();
+ return rows.filter(r=>(filter==='all'||adminAccess(r,now)===filter)&&(!term||[r.username,r.partner].some(value=>String(value||'').toLowerCase().includes(term))));
+}
+export function adminChangeError(action,days,reason){
+ if(!['basic','premium','extend_trial','revoke_grant','suspend','resume'].includes(action))return 'Choose an action.';
+ if(typeof reason!=='string'||reason.trim().length<3||reason.trim().length>250)return 'Enter a reason (3–250 characters).';
+ if(['basic','premium','extend_trial'].includes(action)){if(!Number.isInteger(days)||days<1||days>365)return 'Choose 1–365 whole days.'}
+ else if(days!==null)return 'This action does not accept a duration.';
+ return '';
+}
+const adminLabels={trial:'Free trial',basic:'Basic grant',premium:'Premium grant',suspended:'Suspended',expired:'Expired'};
+const adminChip=(key)=>'<span class="adm-chip adm-'+key+'">'+esc(adminLabels[key]||key)+'</span>';
+const adminIcon=(name)=>iconMarkup(name);
+async function adminDashboard(){
+ if(!user||state?.admin!==true||!adminRoute())return;
+ show('<div class="adm-shell"><aside class="adm-side"><div class="adm-brand">'+brand+'</div><div class="adm-nav"><button id="admActivity" aria-label="Live activity" title="Live activity">'+adminIcon('activity')+'<span class="adm-nav-label">Live activity</span></button><button id="admAccounts" aria-label="Accounts" title="Accounts" aria-current="page">'+adminIcon('users')+'<span class="adm-nav-label">Accounts</span></button><button id="admReports" aria-label="Safety reports" title="Safety reports">'+adminIcon('shield')+'<span class="adm-nav-label">Safety reports</span><span id="admPending" class="adm-nav-count" hidden></span></button><button id="admFeedback" aria-label="User feedback" title="User feedback">'+adminIcon('chat')+'<span class="adm-nav-label">User feedback</span><span class="adm-nav-count" id="admFeedbackPending" hidden></span></button><button id="admAudit" aria-label="Audit log" title="Audit log">'+adminIcon('document')+'<span class="adm-nav-label">Audit log</span></button><button id="admPrivacy" aria-label="Privacy &amp; security" title="Privacy &amp; security">'+adminIcon('lock')+'<span class="adm-nav-label">Privacy &amp; security</span></button></div><div class="adm-side-bottom"><span class="adm-operator">Operator console</span>'+themeButton+'<button id="admLogout" aria-label="Sign out" title="Sign out">'+adminIcon('logout')+'<span class="adm-nav-label">Sign out</span></button></div></aside><section class="adm-main" aria-label="Administration"><header class="adm-head"><div><p class="adm-context">Orange Pixel / Administration</p><h1>Accounts</h1></div><button id="admRefresh" class="adm-secondary">'+adminIcon('refresh')+' Refresh</button></header><div class="adm-metrics" id="admMetrics" aria-label="Account summary"></div><div class="adm-notice">Complimentary beta access only. No payments or recurring subscriptions are recorded.</div><div id="admStatus" class="adm-status" role="status" hidden></div><section class="adm-card" id="admContent" aria-label="Account management"><p class="adm-empty">Loading accounts…</p></section><p class="adm-foot">Activity counts use all records. Account, report, feedback and audit lists show up to 100 recent records.</p></section></div>','admin-page');
+ const version=screenVersion,active=()=>version===screenVersion&&!!user&&state?.admin===true&&adminRoute();
+ let rows=[],reports=[],audit=[],feedback=[],metrics=null,feedbackFilter='pending',metricsLoading=false,tab='activity',filter='all',query='',reportFilter='pending',loaded=false,loading=false,mutating=false,dialog=null;
+ const node=id=>$(id);
+ const setStatus=(message,type='info')=>{if(!active())return;const n=node('admStatus');n.textContent=message;n.hidden=!message;n.dataset.kind=type};
+ const setLocks=()=>{if(active()){node('admRefresh').disabled=loading||mutating;node('admLogout').disabled=mutating;node('admContent').querySelectorAll('[data-manage],[data-review],[data-feedback-review]').forEach(b=>b.disabled=loading||mutating)}};
+ const dateLabel=(d)=>d&&Number.isFinite(Date.parse(d))?formatDate(d):'—';
+ function drawMetrics(){
+  const c=adminSummary(rows,reports);
+  const tiles=[['Space owners',c.owners,'plan','Total trial records'],['Free trials',c.trial,'history','Currently in trial'],['Active grants',c.basic+c.premium,'heart',c.basic+' Basic · '+c.premium+' Premium'],['Pending reports',c.pending,'shield','Awaiting review']];
+  node('admMetrics').innerHTML=tiles.map(([label,number,icon,detail])=>'<div class="adm-metric"><div><span>'+label+'</span><span class="adm-metric-icon">'+adminIcon(icon)+'</span></div><strong>'+ (loaded?number:'—') +'</strong><small>'+ (loaded?esc(detail):'Loading') +'</small></div>').join('');
+  node('admPending').hidden=!c.pending;node('admPending').textContent=c.pending;const fp=metrics?.feedback_pending||0;node('admFeedbackPending').hidden=!fp;node('admFeedbackPending').textContent=fp;
+ }
+ function renderRows(){
+  const result=adminFilter(rows,query,filter);const body=node('admRows');if(!body)return;
+  node('admResult').textContent=result.length+' of '+rows.length+' owners';
+  body.innerHTML=result.length?result.map(r=>{
+   const key=adminAccess(r),name=r.username||'Owner',initial=String(name).slice(0,1).toUpperCase(),grant=['basic','premium'].includes(r.paid_plan)?(r.paid_plan==='basic'?'Basic':'Premium'):'No grant';
+   return '<tr><td><div class="adm-person"><span class="adm-avatar">'+esc(initial)+'</span><div><strong>'+esc(name)+'</strong><small>'+esc(r.partner?'Partner: '+r.partner:'No connected partner')+'</small></div></div></td><td>'+adminChip(key)+'</td><td><strong>'+esc(dateLabel(r.trial_until))+'</strong><small>Trial ends</small></td><td><strong>'+esc(grant)+'</strong><small>'+esc(r.paid_until?'Until '+dateLabel(r.paid_until):'—')+'</small></td><td class="adm-row-action"><button class="adm-secondary" data-manage="'+esc(r.owner_id)+'">Manage</button></td></tr>';
+  }).join(''):'<tr><td colspan="5" class="adm-empty">'+(rows.length?'No matching accounts.':'No trial owners yet.')+'</td></tr>';
+  body.querySelectorAll('[data-manage]').forEach(b=>b.onclick=()=>{const row=rows.find(r=>r.owner_id===b.dataset.manage);if(row&&!loading&&!mutating)manage(row)});setLocks();
+ }
+ function draw(){
+  if(!active())return;drawMetrics();
+  node('admActivity').setAttribute('aria-current',tab==='activity'?'page':'false');node('admFeedback').setAttribute('aria-current',tab==='feedback'?'page':'false');node('admAccounts').setAttribute('aria-current',tab==='accounts'?'page':'false');node('admReports').setAttribute('aria-current',tab==='reports'?'page':'false');node('admAudit').setAttribute('aria-current',tab==='audit'?'page':'false');node('admPrivacy').setAttribute('aria-current',tab==='privacy'?'page':'false');
+  app.querySelector('.adm-head h1').textContent=({activity:'Live activity',accounts:'Accounts',reports:'Safety reports',feedback:'User feedback',audit:'Audit log',privacy:'Privacy & security'})[tab];
+  const content=node('admContent');
+  if(!loaded){content.innerHTML='<p class="adm-empty">'+(loading?'Loading…':'No data loaded. Press Refresh to retry.')+'</p>';setLocks();return}
+  if(tab==='activity'){
+   const m=metrics||{};const metricsList=[['Online now',m.online_users,'Active chat accounts in the last 45 seconds'],['Registered accounts',m.registered_users,'Activated usernames'],['Open spaces',m.open_spaces,'Not closed'],['Active calls',m.active_calls,'Both participants seen recently'],['Messages in 24 hours',m.messages_24h,'Counts only, no message contents'],['New trials in 24 hours',m.new_trials_24h,'Trial owners'],['Reviews',m.rating_count,'Submitted ratings'],['Average review',m.rating_average==null?'—':m.rating_average+' / 5','All submitted reviews']];
+   content.innerHTML='<div class="adm-card-head"><div><h2>Platform activity</h2><p id="admSample">Updates every 15 seconds while this page is visible.</p></div><span class="adm-live-dot" aria-label="Activity feed"></span></div><div class="adm-live-grid">'+metricsList.map(([label,value,detail])=>'<article class="adm-live-tile"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong><small>'+detail+'</small></article>').join('')+'</div>';
+   node('admSample').textContent=metrics?.sampled_at?'Last updated '+new Date(metrics.sampled_at).toLocaleTimeString()+' · refreshes every 15 seconds':'Waiting for activity data…';
+  }else if(tab==='accounts'){
+   const c=adminSummary(rows,reports);
+   content.innerHTML='<div class="adm-card-head"><div><h2>Space owners</h2><p>'+c.paired+' connected partners · '+c.suspended+' suspended · '+c.expired+' expired</p></div><span id="admResult" class="adm-result"></span></div><div class="adm-toolbar"><input id="admSearch" type="search" aria-label="Search accounts" placeholder="Search owner or partner" value="'+esc(query)+'"><select id="admFilter" aria-label="Filter by access status">'+[['all','All statuses'],['trial','Free trial'],['basic','Basic grant'],['premium','Premium grant'],['suspended','Suspended'],['expired','Expired']].map(([k,v])=>'<option value="'+k+'"'+(filter===k?' selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="adm-table-scroll"><table class="adm-table"><thead><tr><th>Account</th><th>Access</th><th>Trial</th><th>Complimentary grant</th><th>Action</th></tr></thead><tbody id="admRows"></tbody></table></div>';
+   node('admSearch').oninput=e=>{query=e.target.value;renderRows()};node('admFilter').onchange=e=>{filter=e.target.value;renderRows()};renderRows();
+  }else if(tab==='reports'){
+   const pending=reports.filter(r=>!r.reviewed_at).length,visible=reports.filter(r=>reportFilter==='all'||(reportFilter==='pending'?!r.reviewed_at:!!r.reviewed_at));
+   content.innerHTML='<div class="adm-card-head"><div><h2>Safety reports</h2><p>'+pending+' pending · '+(reports.length-pending)+' reviewed</p></div><select id="admReportFilter" aria-label="Filter safety reports"><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="all">All reports</option></select></div><div class="adm-reports">'+(visible.length?visible.map(r=>'<article class="adm-report"><div class="adm-report-top"><span class="adm-chip '+(r.reviewed_at?'adm-basic':'adm-trial')+'">'+(r.reviewed_at?'Reviewed':'Pending')+'</span><small>'+esc(dateLabel(r.created_at))+'</small></div><p>'+esc(r.reason||'No reason provided')+'</p><details><summary>Report details</summary><dl><dt>Reporter ID</dt><dd>'+esc(r.reporter_id||'—')+'</dd><dt>Reported account ID</dt><dd>'+esc(r.reported_id||'—')+'</dd></dl></details>'+(r.reviewed_at?'<small>Reviewed '+esc(dateLabel(r.reviewed_at))+'</small>':'<button class="adm-secondary" data-review="'+esc(r.id)+'">Mark reviewed</button>')+'</article>').join(''):'<p class="adm-empty">'+(reportFilter==='pending'?'No pending reports.':'No matching reports.')+'</p>')+'</div>';
+   node('admReportFilter').value=reportFilter;node('admReportFilter').onchange=e=>{reportFilter=e.target.value;draw()};
+   content.querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>{if(confirm('Mark this report reviewed?'))void mutate('ju10_admin_mark_report',{p_id:b.dataset.review},'Report marked reviewed.')});setLocks();
+  }else if(tab==='feedback'){
+   const list=feedback.filter(r=>feedbackFilter==='all'||(feedbackFilter==='pending'?!r.reviewed_at:!!r.reviewed_at));
+   content.innerHTML='<div class="adm-card-head"><div><h2>User feedback</h2><p>Latest '+feedback.length+' reviews, bugs and suggestions</p></div><select id="admFeedbackFilter" aria-label="Filter feedback"><option value="pending">Pending</option><option value="reviewed">Reviewed</option><option value="all">All feedback</option></select></div><div class="adm-reports">'+(list.length?list.map(r=>'<article class="adm-report"><div class="adm-report-top"><strong>'+esc(r.username||'Account')+'</strong><small>'+esc(dateLabel(r.created_at))+'</small></div><span class="adm-chip">'+esc(r.category)+'</span>'+(r.rating!=null?' <span class="adm-chip adm-trial">'+esc(r.rating)+' / 5</span>':'')+'<p>'+esc(r.message)+'</p>'+(r.reviewed_at?'<span class="adm-chip adm-basic">Reviewed</span>':'<button class="adm-secondary" data-feedback-review="'+esc(r.id)+'">Mark reviewed</button>')+'</article>').join(''):'<p class="adm-empty">No matching feedback.</p>')+'</div>';
+   node('admFeedbackFilter').value=feedbackFilter;node('admFeedbackFilter').onchange=e=>{feedbackFilter=e.target.value;draw()};
+   content.querySelectorAll('[data-feedback-review]').forEach(b=>b.onclick=()=>{if(confirm('Mark this feedback reviewed?'))void mutate('ju13_admin_review_feedback',{p_id:b.dataset.feedbackReview},'Feedback marked reviewed.')});setLocks();
+  }else if(tab==='audit'){
+   content.innerHTML='<div class="adm-card-head"><div><h2>Operator activity</h2><p>Latest '+audit.length+' grant and access changes</p></div></div><div class="adm-reports">'+(audit.length?audit.map(r=>{let info;try{info=JSON.parse(r.changes)}catch{info={action:r.changes}}return '<article class="adm-report"><div class="adm-report-top"><strong>'+esc(r.username||'Space owner')+'</strong><small>'+esc(dateLabel(r.created_at))+'</small></div><p>'+esc(String(info?.action||'Account change').replaceAll('_',' '))+(info?.days?' · '+esc(info.days)+' days':'')+'</p>'+(info?.reason?'<p class="adm-caption">'+esc(info.reason)+'</p>':'')+'<details><summary>Audit details</summary><dl><dt>Operator ID</dt><dd>'+esc(r.actor||'Unavailable')+'</dd><dt>Owner ID</dt><dd>'+esc(r.owner_id)+'</dd></dl></details></article>'}).join(''):'<p class="adm-empty">No access changes recorded.</p>')+'</div>';
+  }else{
+   content.innerHTML='<div class="adm-card-head"><div><h2>Privacy &amp; security</h2><p>Current beta capabilities</p></div></div><div class="adm-reports"><article class="adm-report"><strong>Account access</strong><p>Room-scoped access checks, administrator-only actions and an operator audit log.</p></article><article class="adm-report"><strong>Transport and storage</strong><p>Hosted Supabase connections use HTTPS and its platform storage encryption. Production deployment needs HTTPS.</p></article><article class="adm-report"><strong>End-to-end encryption — not enabled</strong><p>Message contents are currently readable by the database service. Partner-held keys and recovery codes require a separate reviewed upgrade. No admin message reader is included.</p></article><article class="adm-report"><strong>Server secrets</strong><p>Keep .env out of public repositories. Rotate exposed secret keys and use separate admin credentials.</p></article></div>';
+  }
+ }
+ async function load(message=''){
+  if(!active()||loading)return;loading=true;setLocks();setStatus('Refreshing account data…');if(!loaded)draw();
+  try{
+   const result=await Promise.all([rpc('ju10_admin_list'),rpc('ju10_admin_reports'),rpc('ju12_admin_audit'),rpc('ju13_admin_feedback'),rpc('ju13_admin_metrics')]);if(!active())return;
+   if(!result.slice(0,4).every(Array.isArray)||!result[4]||typeof result[4]!=='object')throw Error('Unexpected admin data.');rows=result[0];reports=result[1];audit=result[2];feedback=result[3];metrics=result[4];loaded=true;draw();setStatus(message,message?'success':'info');
+  }catch(e){if(active()){draw();setStatus((message?message+' ':'')+'Refresh failed: '+(e?.message||'Try again.'),'error')}}
+  finally{loading=false;setLocks()}
+ }
+ async function mutate(name,args,message){
+  if(!active()||mutating||loading)return;mutating=true;setLocks();
+  if(dialog?.open)dialog.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{await rpc(name,args);if(!active())return;dialog?.close();loaded=false;await load(message)}
+  catch(e){if(active()){dialog?.close();setStatus('Action could not be confirmed: '+(e?.message||'Try again.')+' Refresh before repeating.','error');loaded=false;draw()}}
+  finally{mutating=false;setLocks()}
+ }
+ function manage(row){
+  if(!active()||dialog?.open)return;
+  const d=document.createElement('dialog');dialog=d;d.className='adm-dialog';
+  const name=row.username||'Owner',suspend=row.suspended?'resume':'suspend';
+  d.innerHTML='<div class="adm-dialog-head"><div><h2>Manage '+esc(name)+'</h2><p>'+esc(row.partner?'Partner: '+row.partner:'No connected partner')+'</p></div><button data-cancel class="adm-secondary" aria-label="Close">'+adminIcon('close')+'</button></div><div class="adm-dialog-info">'+adminChip(adminAccess(row))+'<span>Trial ends '+esc(dateLabel(row.trial_until))+'</span><span>Grant ends '+esc(dateLabel(row.paid_until))+'</span></div><label for="admAction">Action</label><select id="admAction"><option value="">Choose action</option><option value="basic">Grant Basic</option><option value="premium">Grant Premium</option><option value="extend_trial">Extend free trial</option><option value="revoke_grant">Revoke complimentary grant</option><option value="'+suspend+'">'+(row.suspended?'Resume access':'Suspend access')+'</option></select><div id="admDaysWrap" hidden><label for="admDays">Duration (days)</label><input id="admDays" type="number" min="1" max="365" step="1" value="30"></div><label for="admReason">Reason for change</label><textarea id="admReason" maxlength="250" rows="2" placeholder="For the operator audit log"></textarea><p id="admActionHint" class="adm-caption">Choose an access action.</p><p id="admActionError" class="status" role="status"></p><button id="admApply" disabled>Apply change</button>';
+  app.append(d);d.addEventListener('close',()=>{d.remove();if(dialog===d)dialog=null});d.querySelector('[data-cancel]').onclick=()=>d.close();
+  const action=d.querySelector('#admAction'),duration=d.querySelector('#admDays'),reason=d.querySelector('#admReason'),apply=d.querySelector('#admApply'),error=d.querySelector('#admActionError');
+  const withDays=()=>['basic','premium','extend_trial'].includes(action.value);
+  const update=()=>{d.querySelector('#admDaysWrap').hidden=!withDays();apply.disabled=!action.value;error.textContent='';d.querySelector('#admActionHint').textContent=({basic:'Adds days after the later of the trial, current grant or today.',premium:'Adds days after the later of the trial, current grant or today.',extend_trial:'Adds free trial days after current trial expiry or today. Premium trial access takes precedence.',revoke_grant:'Removes only the grant. An active trial is preserved.',suspend:'Pauses access for both partners without deleting records.',resume:'Restores access only if a trial or grant is still valid.'})[action.value]||'Choose an access action.'};
+  action.onchange=update;apply.onclick=()=>{const count=withDays()?Number(duration.value):null;const why=reason.value.trim();const invalid=adminChangeError(action.value,count,why);if(invalid){error.textContent=invalid;return}if(confirm('Apply '+action.options[action.selectedIndex].text+' to '+name+'?'))void mutate('ju12_admin_change',{p_owner:row.owner_id,p_action:action.value,p_days:count,p_reason:why},'Account updated and audited.')};update();d.showModal();
+
+ }
+ async function refreshMetrics(){
+  if(!active()||!loaded||loading||mutating||metricsLoading||document.hidden)return;metricsLoading=true;
+  try{const data=await rpc('ju13_admin_metrics');if(active()){metrics=data;if(tab==='activity')draw();else drawMetrics()}}
+  catch{if(active()&&tab==='activity'&&node('admSample'))node('admSample').textContent='Live update unavailable. Last successful data shown.'}
+  finally{metricsLoading=false}
+ }
+ node('admActivity').onclick=()=>{tab='activity';draw();void refreshMetrics()};node('admFeedback').onclick=()=>{tab='feedback';draw()};node('admAccounts').onclick=()=>{tab='accounts';draw()};node('admReports').onclick=()=>{tab='reports';draw()};node('admAudit').onclick=()=>{tab='audit';draw()};node('admPrivacy').onclick=()=>{tab='privacy';draw()};node('admLogout').onclick=()=>{if(!mutating)logout()};node('admRefresh').onclick=()=>load();
+ await load();if(active())poll=setInterval(refreshMetrics,15000);
+}
+async function together(){
+ const space=state.space,version=screenVersion;
+ try{
+  const data=await rpc('ju10_together_get',{p_space:space});if(version!==screenVersion)return;
+  panel('<div class="together-title"><div><h1>Together</h1><p>Our time, our memories.</p></div><span class="together-heart" aria-hidden="true">♡</span></div><section id="trackerCard" class="tracker-card" aria-label="Relationship duration"></section><form id="togetherForm" novalidate><label for="anniversary">Together since</label><input id="anniversary" type="date" value="'+esc(data.anniversary||'')+'"><p class="hint">Choose the date you became a couple. Both accounts share this date.</p><label for="goal">Our shared goal</label><textarea id="goal" maxlength="250" rows="3" placeholder="Something to look forward to, together">'+esc(data.goal||'')+'</textarea><button type="submit" class="primary">Save for both</button></form><div class="tracker-buttons"><button id="back" class="quiet">Back to chat</button><button id="trackerRefresh" class="secondary">Refresh</button></div>');
+  const panelEl=app.querySelector('.panel');panelEl.classList.add('together-panel');
+  try{if(readTheme()==='dark')panelEl.classList.add('tracker-dark')}catch{}
+  const date=$('anniversary'),goal=$('goal'),card=$('trackerCard'),form=$('togetherForm');
+  let savedDate=data.anniversary||'',savedGoal=data.goal||'',saving=false;const v=screenVersion;
+  const dirty=()=>date.value!==savedDate||goal.value!==savedGoal;
+  const changeStatus=(message,success=false)=>{const box=$('statusMsg');if(box){box.classList.toggle('tracker-success',success);status(message)}};
+  function draw(){
+   const today=trackerToday();date.max=today;
+   const stats=relationshipStats(date.value,today);
+   if(!stats){card.innerHTML='<div class="tracker-empty"><span aria-hidden="true">♡</span><h2>Every story has a beginning.</h2><p>'+esc(trackerDateError(date.value,today)||'Choose your Together date to start counting.')+'</p></div>';return}
+   const nextLabel=new Date(stats.nextDate+'T00:00:00Z').toLocaleDateString('en-IN',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'});
+   card.innerHTML='<div class="tracker-label">'+(date.value!==savedDate?'Preview · not saved':'Days together')+'</div><div class="tracker-total">'+stats.totalDays.toLocaleString('en-IN')+'<span> days</span></div><div class="tracker-units">'+[[stats.years,'Years'],[stats.months,'Months'],[stats.days,'Days']].map(([n,l])=>'<div><strong>'+n+'</strong><small>'+l+'</small></div>').join('')+'</div><div class="tracker-anniversary"><span>'+ (stats.untilAnniversary===0?'Happy anniversary!':'Next anniversary') +'<small>'+esc(nextLabel)+'</small></span><strong>'+ (stats.untilAnniversary===0?'♡':stats.untilAnniversary+' days') +'</strong></div>';
+  }
+  function edited(){changeStatus('');draw()}
+  date.addEventListener('input',edited);goal.addEventListener('input',()=>changeStatus(''));
+  $('back').onclick=()=>{if(!saving&&(!dirty()||confirm('Leave without saving your changes?')))dashboard()};
+  $('trackerRefresh').onclick=()=>{if(!saving&&(!dirty()||confirm('Discard unsaved changes and refresh?')))together()};
+  form.onsubmit=async e=>{
+   e.preventDefault();if(saving)return;
+   const error=date.validity.badInput?'Choose a complete date.':trackerDateError(date.value);
+   if(error){changeStatus(error);date.focus();return}
+   if(goal.value.length>250){changeStatus('Your shared goal must be 250 characters or fewer.');return}
+   const button=form.querySelector('button'),chosen=date.value,description=goal.value;
+   saving=true;button.disabled=true;date.disabled=true;goal.disabled=true;
+   try{
+    await rpc('ju10_together_save',{p_space:space,p_anniversary:chosen||null,p_goal:description});
+    if(v!==screenVersion)return;savedDate=chosen;savedGoal=description;draw();changeStatus('Saved for both of you.',true);
+   }catch(e){if(v===screenVersion)changeStatus(e.message==='Invalid details'?'Check the date and shared goal, then try again.':e.message)}
+   finally{saving=false;button.disabled=false;date.disabled=false;goal.disabled=false}
+  };
+  draw();poll=setInterval(draw,60000);
+ }catch(e){if(e.code==='SESSION_ENDED'||version!==screenVersion)return;panel('<h1>Together is unavailable</h1><button id="back">Back to chat</button>');status(e.message);$('back').onclick=dashboard}
+}
+function chat(){show('', 'chat richchat');chatDispose=mountChat11({root:app,rpc,space:state.space,userId:user.id,partner:state.partner,plan:state.plan,owner:state.owner,onLogout:logout,onPlan:planScreen,onTogether:together,onSafety:safetyDialog,onFeedback:feedbackDialog,onAccessLost:dashboard})}
+export function feedbackError(category,rating,message){
+ if(!['review','bug','suggestion'].includes(category))return 'Choose a feedback category.';
+ if(category==='review'&&rating===null||rating!==null&&(!Number.isInteger(rating)||rating<1||rating>5))return 'Choose a rating from 1 to 5.';
+ if(typeof message!=='string'||message.trim().length<5||message.trim().length>1000)return 'Enter 5–1000 characters.';
+ return '';
+}
+function feedbackDialog(){
+ if(app.querySelector('.ju-feedback-dialog'))return;
+ const d=document.createElement('dialog');d.className='ju-feedback-dialog';d.innerHTML='<div class="dialog-head"><h2>Send feedback</h2><button type="button" class="quiet" data-close-feedback>Close</button></div><p class="muted">Your feedback is private to Orange Pixel operators and linked to your account. Do not include private chat contents or passwords.</p><form><label>Category<select id="feedbackCategory"><option value="review">Review</option><option value="bug">Bug report</option><option value="suggestion">Suggestion</option></select></label><label id="ratingWrap">Rating<select id="feedbackRating"><option value="">Choose rating</option><option value="5">5 · Excellent</option><option value="4">4 · Good</option><option value="3">3 · Okay</option><option value="2">2 · Needs improvement</option><option value="1">1 · Poor</option></select></label><label for="feedbackMessage">Your feedback</label><textarea id="feedbackMessage" rows="4" maxlength="1000" required></textarea><p role="status" class="status" id="feedbackStatus"></p><button class="primary" type="submit">Send feedback</button></form>';
+ app.append(d);d.addEventListener('close',()=>d.remove());d.querySelector('[data-close-feedback]').onclick=()=>d.close();const form=d.querySelector('form'),category=d.querySelector('#feedbackCategory'),rating=d.querySelector('#feedbackRating'),message=d.querySelector('#feedbackMessage'),notice=d.querySelector('#feedbackStatus');
+ category.onchange=()=>{d.querySelector('#ratingWrap').hidden=category.value!=='review';if(category.value!=='review')rating.value=''};
+ form.onsubmit=async e=>{e.preventDefault();const b=form.querySelector('button');if(b.disabled)return;const value=rating.value?Number(rating.value):null,err=feedbackError(category.value,value,message.value);if(err){notice.textContent=err;return}b.disabled=true;try{await rpc('ju13_submit_feedback',{p_category:category.value,p_rating:value,p_message:message.value.trim()});form.reset();form.replaceChildren();notice.textContent='';const thanks=document.createElement('p');thanks.textContent='Thank you. Your feedback has been sent to Orange Pixel.';form.append(thanks)}catch(e){if(d.isConnected){notice.textContent=e.message;b.disabled=false}}};
+ d.showModal();
+}
+function safetyDialog(){const d=document.createElement('dialog');d.innerHTML='<div class="dialog-head"><h2>Space safety</h2><button class="quiet" id="dismissSafety">Close</button></div><p>Closing ends access for both members. Blocking prevents future connections between these account identities. A different account may not be recognized. Reports are stored for operator review.</p><div class="stack"><button id="closeSpace" class="secondary">Close space</button><button id="blockSpace" class="danger">Block partner & close</button><label for="reason">Report partner (5–1000 characters)</label><textarea id="reason" rows="4" maxlength="1000" class="invite-code"></textarea><button id="reportSpace" class="danger">Report, block & close</button></div>';document.body.append(d);d.addEventListener('close',()=>d.remove());d.querySelector('#dismissSafety').onclick=()=>d.close();d.querySelector('#closeSpace').onclick=()=>closeSpace(false,null,d);d.querySelector('#blockSpace').onclick=()=>closeSpace(true,null,d);d.querySelector('#reportSpace').onclick=()=>{const reason=d.querySelector('#reason').value.trim();if(reason.length<5)return alert('Please enter a report reason.');closeSpace(true,reason,d)};d.showModal()}
+async function closeSpace(block,reason=null,dialog=null){if(!confirm('Close this space for both people? Server records may be retained.'))return;try{await rpc('ju9_close',{p_block:block,p_reason:reason});dialog?.close();await dashboard()}catch(e){alert(e.message)}}
+async function init(){
+ if(adminRoute())adminLogin();else landing();
+ try{const session=await localRequest('/api/session');user=session.user;if(user)await dashboard()}
+ catch(e){if(adminRoute())status(e.message||'Could not connect. Try again.')}
+}
+if(app)init();

@@ -1,0 +1,238 @@
+// Local beta session bridge. Supabase still enforces every user RPC and entitlement.
+import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {loginLimiter,operationLimiter} from './limits.mjs';
+import {LOCAL_ORIGINS,originAllowed} from './deployment.mjs';
+import {newPasswordOk} from '../public/password-policy.js';
+const RPCS=new Set('ju13_submit_feedback ju13_admin_feedback ju13_admin_review_feedback ju13_admin_metrics ju12_admin_change ju12_admin_audit ju10_admin_list ju10_admin_mark_report ju10_admin_reports ju10_cancel_partner ju10_choose_username ju10_owner_consent ju15_create_partner_invite ju10_start_trial ju10_status ju10_together_get ju10_together_save ju9_close ju9_edit ju9_send ju11_call_action ju11_call_signal ju11_call_signals ju11_call_start ju11_get_media ju11_habit_add ju11_habit_delete ju11_habit_toggle ju11_habits_get ju11_react ju11_send_media ju11_sync'.split(' '));
+const READ_RETRY=new Set(['ju13_admin_feedback','ju13_admin_metrics','ju12_admin_audit','ju10_status','ju10_admin_list','ju10_admin_reports','ju10_together_get','ju11_sync','ju11_get_media','ju11_habits_get','ju11_call_signals']);
+const TTL=8*3600*1000,MAX=150,PER_USER=3;
+const adminOperation=n=>/^ju(?:10|12|13)_admin_/.test(n);
+const res=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
+const fail=(message,status=400,code='')=>res({error:message,code},status);
+const ended=()=>fail('Your session ended. Please sign in again.',401,'SESSION_ENDED');
+async function body(request,limit=4096){
+ if(!/^application\/json(?:\s*;|$)/i.test(request.headers.get('content-type')||'')||!request.body)throw Error('Invalid request');
+ const reader=request.body.getReader(),chunks=[];let n=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>limit){await reader.cancel();throw Error('Request too large')}chunks.push(value)}return JSON.parse(Buffer.concat(chunks).toString('utf8'))}finally{reader.releaseLock()}
+}
+function expiry(token){try{const p=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());return Number(p.exp)*1000||0}catch{return 0}}
+export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=>performance.timeOrigin+performance.now(),origins=LOCAL_ORIGINS,hosted=false,minPasswordLength=6}={}){
+ const cookieName=hosted?"__Host-ju_session":"ju12_session";
+ const cookie=(id,max=86400)=>cookieName+"="+id+"; Path=/; HttpOnly; SameSite=Strict; Max-Age="+max+(hosted?"; Secure":"");
+ const sid=request=>{const pair=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(cookieName+"="));if(pair.length!==1)return null;const id=pair[0].slice(cookieName.length+1);return /^[a-f0-9]{64}$/.test(id)?id:null};
+ const allowAttempt=loginLimiter(clock),allowOperation=operationLimiter(clock);
+ const validEmail=e=>typeof e==='string'&&e.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+ const jwtClaims=t=>{try{return JSON.parse(Buffer.from(t.split('.')[1],'base64url').toString())}catch{return {}}};
+ const same=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
+ const adminEnrollKey=env.JUSTUS_ADMIN_ENROLL_TOKEN||'';
+ const secret=env.JUSTUS_SERVER_SECRET||env.SUPABASE_SERVICE_ROLE_KEY||'';
+ const sessions=new Map();
+ let authInFlight=0;
+ let refreshBlockedUntil=0;
+ function safeLog(...fields){console.warn('[Just Us]',...fields)}
+ // Use verified upstream time, not the Windows clock, to schedule refresh.
+ function setDeadline(s,token,response){
+  const remote=Date.parse(response.headers.get('date')||'');
+  const ttl=Math.max(0,expiry(token)-(Number.isFinite(remote)?remote:clock()));
+  s.expires=clock()+ttl;
+  s.margin=Math.min(30000,Math.floor(ttl/5));
+ }
+ function cooldown(r){
+  const header=r.headers.get('retry-after');
+  const seconds=Number(header);
+  const remote=Date.parse(r.headers.get('date')||'');
+  const until=Date.parse(header||'');
+  const ms=header&&Number.isFinite(seconds)?seconds*1000:Number.isFinite(until)&&Number.isFinite(remote)?until-remote:60000;
+  return Math.max(60000,ms);
+ }
+ function rateError(){const e=Error('Authentication is temporarily rate limited. Reconnecting automatically.');e.code='AUTH_RATE_LIMITED';throw e}
+ function temporaryError(){const e=Error('Authentication service temporarily unavailable. Reconnecting automatically.');e.code='AUTH_TEMPORARY';throw e}
+
+ function config(){try{const u=new URL(env.SUPABASE_URL);if(env.JUSTUS_LOCAL_ENABLED!=='true'||!env.SUPABASE_PUBLISHABLE_KEY||env.SUPABASE_PUBLISHABLE_KEY.startsWith('sb_secret_')||u.protocol!=='https:'||!u.hostname.endsWith('.supabase.co')||u.pathname!=='/'||u.username||u.password||u.search||u.hash)return null;return {base:u.origin,key:env.SUPABASE_PUBLISHABLE_KEY}}catch{return null}}
+ function prune(){for(const [id,s] of sessions)if(clock()-s.touched>TTL||clock()-s.created>24*3600000)sessions.delete(id)}
+ function safeUser(u){return {id:u.id,email:u.email||null}}
+ async function upstream(c,path,method='GET',data,token){
+  const headers={apikey:c.key,Accept:'application/json','Content-Type':'application/json'};
+  if(token)headers.Authorization='Bearer '+token;
+  const r=await fetcher(c.base+path,{method,headers,...(data===undefined?{}:{body:JSON.stringify(data)}),signal:AbortSignal.timeout(12000)});
+  let value=null;try{value=await r.json()}catch{}
+  if(!r.ok)safeLog(method,path.split('?')[0],r.status,String(value?.code||'').replace(/[^A-Za-z0-9_]/g,'').slice(0,64));
+  return{r,value};
+ }
+ async function adopt(c,request,tokens,method='password'){
+  if(typeof tokens?.access_token!=='string'||typeof tokens?.refresh_token!=='string'||!expiry(tokens.access_token))return fail('Login session could not be established.',401);
+  const check=await upstream(c,'/auth/v1/user','GET',undefined,tokens.access_token);
+  if(check.r.status===429)return fail('Authentication is rate limited. Wait before signing in again.',429,'AUTH_RATE_LIMITED');
+  if(!check.r.ok||!check.value?.id)return fail('Could not verify this login. Sign in again.',401);
+  prune();
+  const existing=sid(request);
+  if(existing)sessions.delete(existing);
+  const own=[...sessions].filter(([,s])=>s.user.id===check.value.id).sort((a,b)=>a[1].touched-b[1].touched);
+  while(own.length>=PER_USER){const [old]=own.shift();sessions.delete(old)}
+  if(sessions.size>=MAX)return fail('Session capacity reached. Try again later.',503);
+  const id=randomBytes(32).toString('hex');
+  const s={user:safeUser(check.value),access:tokens.access_token,refresh:tokens.refresh_token,touched:clock(),created:clock(),authMethod:method,flight:null,lastRefresh:0,retryAfter:0};
+  setDeadline(s,tokens.access_token,check.r);sessions.set(id,s);
+  return res({user:safeUser(check.value)},200,{'Set-Cookie':cookie(id)});
+ }
+ async function refresh(c,id,s,force=false,previous=null){
+  if(s.flight)return s.flight;
+  if(previous&&s.access!==previous)return true;
+  if(!force&&s.expires>clock()+s.margin)return true;
+  const canUseOld=()=>!force&&s.expires>clock()+1000;
+  if(clock()<refreshBlockedUntil){if(canUseOld())return true;rateError()}
+  if(clock()<s.retryAfter){if(canUseOld())return true;temporaryError()}
+  if(force&&s.lastRefresh&&clock()-s.lastRefresh<60000)return false;
+  // Mark the attempt before sending it; failures must not trigger a polling storm.
+  s.lastRefresh=clock();
+  s.flight=(async()=>{
+   let result;
+   try{result=await upstream(c,'/auth/v1/token?grant_type=refresh_token','POST',{refresh_token:s.refresh})}
+   catch(e){s.retryAfter=clock()+30000;safeLog('refresh network',e?.name,e?.cause?.code||'');if(canUseOld())return true;temporaryError()}
+   const {r,value}=result;
+   if(r.status===429){refreshBlockedUntil=Math.max(refreshBlockedUntil,clock()+cooldown(r));if(canUseOld())return true;rateError()}
+   if(!r.ok){
+    if(r.status===400||r.status===401||r.status===403){sessions.delete(id);return false}
+    s.retryAfter=clock()+30000;if(canUseOld())return true;temporaryError()
+   }
+   if(!value?.access_token||!value?.refresh_token||value.user?.id!==s.user.id||!expiry(value.access_token)){sessions.delete(id);return false}
+   if(sessions.get(id)!==s)return false;
+   s.access=value.access_token;s.refresh=value.refresh_token;setDeadline(s,s.access,r);s.retryAfter=0;
+   // A zero/invalid lifetime must not send a new token request on every poll.
+   if(s.expires<=clock()+1000){s.retryAfter=clock()+60000;temporaryError()}
+   return true;
+  })();
+  try{return await s.flight}finally{s.flight=null}
+ }
+ return async function handle(request,source='local'){
+  let release=null;
+  const url=new URL(request.url),path=url.pathname;
+  if(!originAllowed(request,origins,hosted))return fail('Request origin not allowed.',403);
+  const c=config();if(!c)return fail('Local .env configuration is missing.',503);
+  prune();
+  try{
+   if(path==='/api/chat-auth'){
+    const raw=await login(request,source);
+    if(!raw.ok)return raw;
+    const data=await raw.json();
+    return data?.access_token?await adopt(c,request,data):res(data);
+   }
+   if(path==='/api/session'&&request.method==='POST'){
+    const data=await body(request,16000);
+    if(authInFlight>=12)return fail('Authentication busy. Try again shortly.',429);
+    authInFlight++;release=()=>{authInFlight--};
+    if(data.action==='email-code'||data.action==='verify-code'){
+     const email=String(data.email||'').trim().toLowerCase();
+     if(!validEmail(email))return fail('Enter a valid email.',400);
+     if(!allowAttempt(source,data.action,email))return fail('Too many attempts. Wait five minutes.',429);
+     if(!secret)return fail('Email service unavailable.',503);
+     // Check approval at both issuance and verification, without disclosing account existence.
+     const headers={apikey:secret,'Content-Type':'application/json'};
+     if(!secret.startsWith('sb_secret_'))headers.Authorization='Bearer '+secret;
+     const check=await fetcher(c.base+'/rest/v1/rpc/ju15_email_allowed',{method:'POST',headers,body:JSON.stringify({p_email:email}),signal:AbortSignal.timeout(8000)});
+     if(!check.ok)return fail('Email service temporarily unavailable.',503);
+     const approved=await check.json()===true;
+     if(data.action==='email-code'){
+      if(approved)await upstream(c,'/auth/v1/otp','POST',{email,create_user:false});
+      return res({ok:true});
+     }
+     if(!approved)return fail('Email code invalid or expired.',401);
+     if(typeof data.code!=='string'||!/^\d{6,8}$/.test(data.code))return fail('Enter the email code.',400);
+     const result=await upstream(c,'/auth/v1/verify','POST',{email,token:data.code,type:'email'});
+     if(!result.r.ok)return fail('Email code invalid or expired.',401);
+     return await adopt(c,request,result.value,'otp');
+    }
+    if(data.action==='email-login'){
+     const email=String(data.email||'').trim(),password=String(data.password||'');
+     if(!email||email.length>254||!password||Buffer.byteLength(password)>256)return fail('Invalid email or password.',401);
+     if(!allowAttempt(source,'email-login',email.toLowerCase()))return fail('Too many sign-in attempts. Wait five minutes.',429);
+     const loginResult=await upstream(c,'/auth/v1/token?grant_type=password','POST',{email,password});
+     if(loginResult.r.status===429)return fail('Authentication is rate limited. Wait before signing in again.',429,'AUTH_RATE_LIMITED');
+     if(!loginResult.r.ok)return fail('Invalid email or password.',401);
+     return await adopt(c,request,loginResult.value);
+    }
+    return fail('Invalid session action.');
+   }
+   const id=sid(request),s=sessions.get(id);
+   if(path==='/api/session'&&request.method==='GET'&&!s)return res({user:null});
+   if(path==='/api/session/logout'&&request.method==='POST'){
+    const data=await body(request);
+    if(s&&data.userId!==s.user.id)return ended();
+    sessions.delete(id);
+    if(s){try{await upstream(c,'/auth/v1/logout?scope=local','POST',{},s.access)}catch{}}
+    return res({ok:true},200,{'Set-Cookie':cookie('',0)});
+   }
+   if(!s)return ended();
+   if(path==='/api/session'&&request.method==='GET'){
+    if(!await refresh(c,id,s))return ended();s.touched=clock();return res({user:s.user});
+   }
+   if(request.method!=='POST')return fail('Method not allowed',405);
+   const data=await body(request,path==='/api/rpc'?3*1024*1024:4096);
+   if(data.userId!==s.user.id)return ended();
+   if(!await refresh(c,id,s))return ended();
+   if(sessions.get(id)!==s)return ended();s.touched=clock();
+   if(path==='/api/session/mfa'){
+    const check=await upstream(c,'/rest/v1/rpc/ju15_admin_identity','POST',{},s.access);
+    if(!check.r.ok||check.value!==true)return fail('Operator access required.',403);
+    if(!allowAttempt(source,'mfa',s.user.id))return fail('Too many attempts. Wait five minutes.',429);
+    const profile=await upstream(c,'/auth/v1/user','GET',undefined,s.access);
+    if(!profile.r.ok)return fail('Could not inspect authenticator.',503);
+    const factors=Array.isArray(profile.value?.factors)?profile.value.factors:[];
+    const verified=factors.filter(f=>f.factor_type==='totp'&&f.status==='verified');
+    if(data.action==='list')return res({factors:verified.map(f=>({id:f.id,name:f.friendly_name||'Authenticator'}))});
+    if(data.action==='enroll'){
+     if(verified.length||adminEnrollKey.length<32||!same(data.enrollToken,adminEnrollKey)||clock()-s.created>10*60000)return fail('Enrollment is restricted. Contact the operator.',403);
+     if(s.enrollment)return fail('An enrollment is already pending. Verify it or contact the operator.',409);
+     const result=await upstream(c,'/auth/v1/factors','POST',{factor_type:'totp',friendly_name:'Just Us operator'},s.access);
+     if(!result.r.ok||!result.value?.id||!result.value?.totp?.secret)return fail('Authenticator enrollment unavailable.',503);
+     s.enrollment=result.value.id;
+     return res({factorId:result.value.id,secret:result.value.totp.secret});
+    }
+    if(data.action!=='verify'||!/^\d{6}$/.test(data.code||'')||typeof data.factorId!=='string'||!(/^[a-f0-9-]{36}$/i.test(data.factorId))||!verified.some(f=>f.id===data.factorId)&&s.enrollment!==data.factorId)return fail('Select your authenticator and enter its six-digit code.',400);
+    const challenge=await upstream(c,'/auth/v1/factors/'+data.factorId+'/challenge','POST',{},s.access);
+    if(!challenge.r.ok||!challenge.value?.id)return fail('Authenticator challenge unavailable.',503);
+    const result=await upstream(c,'/auth/v1/factors/'+data.factorId+'/verify','POST',{challenge_id:challenge.value.id,code:data.code},s.access);
+    if(!result.r.ok||jwtClaims(result.value?.access_token||'').aal!=='aal2'||jwtClaims(result.value?.access_token||'').sub!==s.user.id)return fail('Invalid authenticator code.',401);
+    return await adopt(c,request,result.value,'mfa');
+   }
+   if(path==='/api/session/password'){
+    if(clock()-s.created>10*60000)return fail('Sign in again before changing your password.',403);
+    // Bootstrap only via recent verified email code, or require current password.
+    if(s.authMethod!=='otp'){
+     if(typeof data.currentPassword!=='string'||!data.currentPassword||Buffer.byteLength(data.currentPassword)>256||!allowAttempt(source,'password-change',s.user.id))return fail('Confirm your current password.',403);
+     const confirmed=await upstream(c,'/auth/v1/token?grant_type=password','POST',{email:s.user.email,password:data.currentPassword});
+     if(!confirmed.r.ok||jwtClaims(confirmed.value?.access_token||'').sub!==s.user.id)return fail('Current password could not be verified.',403);
+    }
+    if(!newPasswordOk(data.password,minPasswordLength))return fail('Choose at least '+minPasswordLength+' characters and at most 72 UTF-8 bytes.');
+    const result=await upstream(c,'/auth/v1/user','PUT',{password:data.password,...(data.currentPassword?{current_password:data.currentPassword}:{})},s.access);
+    if(!result.r.ok)return fail('Password update rejected. Check Auth security settings.',result.r.status);
+    s.authMethod='password';
+    for(const [otherId,other] of sessions)if(otherId!==id&&other.user.id===s.user.id)sessions.delete(otherId);
+    try{await upstream(c,'/auth/v1/logout?scope=others','POST',{},s.access)}catch{}
+    return res({ok:true});
+   }
+   if(path!='/api/rpc'||!RPCS.has(data.name)||!data.args||typeof data.args!=='object'||Array.isArray(data.args))return fail('Unknown operation',404);
+   if(data.name!=='ju11_send_media'&&Buffer.byteLength(JSON.stringify(data.args))>65536)return fail('Operation input too large.',413);
+   if(adminOperation(data.name)&&jwtClaims(s.access).aal!=='aal2')return fail('Authenticator verification required.',403,'MFA_REQUIRED');
+   release=allowOperation(s.user.id,data.name,data.name==='ju11_sync'?90:data.name==='ju11_call_signals'?120:data.name==='ju11_get_media'?20:60);
+   if(!release){safeLog('RPC local limit',data.name,429,'OP_RATE_LIMITED');return fail('Please slow down and try again.',429,'OP_RATE_LIMITED');}
+   const token=s.access,send=()=>upstream(c,'/rest/v1/rpc/'+data.name,'POST',data.args,s.access);
+   let result=await send();
+   // A database privilege failure is not a token-expiry signal. Never refresh for 42501.
+   const authFailure=r=>r.r.status===401&&r.value?.code!=='42501';
+   if(authFailure(result)&&READ_RETRY.has(data.name)){
+    if(await refresh(c,id,s,true,token)&&sessions.get(id)===s)result=await send();
+    else if(!sessions.has(id))return ended();
+   }
+   if(result.r.ok)return res({data:result.value});
+   if(result.r.status===429)return fail('Service is rate limited. Wait before trying again.',429,'AUTH_RATE_LIMITED');
+   if(result.r.status===401&&result.value?.code!=='42501')return fail('Authentication rejected. Sign in again if it continues.',401,'AUTH_REJECTED');
+   const message=result.value?.code==='PT429'?'Please slow down and try again.':result.value?.code==='42501'?'Access denied.':'Operation could not be completed. Check your input or access and try again.';
+   return fail(message,result.value?.code==='PT429'?429:result.r.status,result.value?.code==='42501'?'ACCESS_DENIED':result.value?.code==='PT429'?'OP_RATE_LIMITED':'OPERATION_REJECTED');
+  }catch(e){
+   if(e?.code==='AUTH_RATE_LIMITED')return fail(e.message,429,e.code);
+   if(e?.code==='AUTH_TEMPORARY')return fail(e.message,503,e.code);
+   safeLog(path,e?.name||'Error',e?.cause?.code||e?.code||'no-code');
+   return fail(e?.message==='Invalid request'||e?.message==='Request too large'?e.message:'Connection unavailable. Try again.',e?.message==='Invalid request'||e?.message==='Request too large'?400:503,'TEMPORARY_FAILURE')}finally{release?.()}
+ };
+}
