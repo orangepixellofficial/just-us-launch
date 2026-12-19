@@ -19,8 +19,8 @@ export function loadDeployment(env=process.env,{hosted=false}={}){
  if(env.JUSTUS_LOCAL_ENABLED!=='true')throw Error('Set JUSTUS_LOCAL_ENABLED=true to enable the existing Just Us backend.');
  const port=Number(env.PORT||10000);
  if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT.');
- const allowSignup=env.JUSTUS_ALLOW_SIGNUP==='true';
- return {hosted:true,origins:new Set([origin]),host:'0.0.0.0',port,origin,publicConfig:{url,key,allowSignup,instagramUrl:instagram(env.JUSTUS_INSTAGRAM_URL),minPasswordLength:4},supportEmail,minPasswordLength:4,credentialsValid};
+ const allowSignup=env.JUSTUS_ALLOW_SIGNUP==='true',googleSignIn=env.JUSTUS_GOOGLE_SIGNIN==='true';
+ return {hosted:true,origins:new Set([origin]),host:'0.0.0.0',port,origin,publicConfig:{url,key,allowSignup,googleSignIn,instagramUrl:instagram(env.JUSTUS_INSTAGRAM_URL),minPasswordLength:4},supportEmail,minPasswordLength:4,credentialsValid};
 }
 export function originAllowed(request,origins,requirePostOrigin=false){
  const origin=request.headers.get('origin');

@@ -1,0 +1,13 @@
+JUST US 16.2 - GOOGLE BUYER VERIFICATION
+Local automated test suite: 99 passed, 0 failed.
+
+Retained 90 tests (including the 4 restored call-stability tests).
+Nine new tests exercise Google PKCE start/callback and flags, one-use
+browser-bound attempts, server-only verifier and token exchange,
+trusted verified identity, Gmail/Workspace policy, feature activation,
+signup restriction/denied buyer enrollment, permanent password setup,
+hosted HTTP callback route, and continued email and partner workflows.
+
+Mocks and source checks only; no actual Google Cloud console setup,
+live provider login, deployed cookie behavior, calls or email delivery
+were exercised. Run the live checklist before public testing.

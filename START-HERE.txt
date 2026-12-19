@@ -1,135 +1,109 @@
-JUST US 16.1 — PUBLIC BUYER REGISTRATION & BETA DISCLAIMER
-Orange Pixel | PATCH FOR THE EXISTING 16.0 GITHUB REPOSITORY
-============================================================
+JUST US 16.2 - FAST BUYER VERIFICATION (GOOGLE SIGN-IN)
+Orange Pixel | PATCH FOR THE EXISTING 16.1 GITHUB REPOSITORY
+=========================================================
 
-WHAT THIS FIXES
-- New public buyer email addresses can receive OTPs without manual
-  Supabase user creation when public registration is switched on.
-- On successful email OTP verification, the backend verifies the Auth
-  identity and SQL enrolls the confirmed email as a buyer.
-- Existing buyers can still verify/recover their accounts even when
-  public registration is switched off.
-- Removed users, operators, existing partner users and reserved
-  internal addresses cannot be enrolled as new buyers.
-- Fixes ju10_status PostgreSQL 42702 (ambiguous plan column).
-- OTP sending failures are displayed instead of silently appearing
-  successful. Added a "Send a new code" button.
-- Startup log and package version now say 16.1.
-- Adds a clear public-beta disclaimer on the landing and email signup
-  pages, expanded beta terms, and an updated Privacy Policy.
-  Existing adult/terms/privacy consent and permanent partner setup remain.
-- Partner passwords, existing accounts/messages, subscription checks,
-  50-place public trial limit, admin authenticator, billing restrictions
-  and calling/media files are unchanged.
+WHAT CHANGED
+- When the operator enables JUSTUS_GOOGLE_SIGNIN, buyer registration
+  offers Continue with Google first and email OTP as an alternative.
+- Google sign-in uses server-side PKCE and a short-lived, one-use browser
+  attempt cookie. No provider tokens or code verifier are exposed to the
+  page. Google credentials are held by Google/Supabase, not Just Us.
+- Verified Gmail and verified Google Workspace identities (when the
+  identity includes the matching hosted domain) can verify ownership.
+  Other addresses can still use the existing email OTP flow.
+- Existing buyers can continue or optionally recover their chat
+  password. Partners still use permanent buyer-selected credentials.
+- The 16.1 service-only enrollment policy remains enforced. Google
+  never approves paid access, partner accounts or operators.
+- The restored call stability improvements remain unchanged.
+- Existing registration and privacy/terms/adult consent still apply.
 
-This is a PATCH, not a standalone app. Apply its contents to the
-existing just-us-launch repository. NO private .env is included.
+NO NEW SQL MIGRATION. You must already have 16.1 installed and migration
+22 / verification 23 successfully run. This is not a standalone app.
+No private .env or Google client secret is included.
 
-STEP 1 — BACK UP & RUN THE DATABASE MIGRATION
-1. Keep a backup of your current project and Supabase database.
-2. In your existing Supabase project > SQL Editor > New query, copy
-   ALL of database/22-public-buyer-registration.sql and Run.
-   It assumes migration 20 was already installed in Just Us 16.0.
-3. In another new query, run database/23-verify-public-registration.sql.
-   Expected first result:
-      ready = true
-      anonymous_self_approval = false
-      authenticated_self_approval = false
-      backend_enrollment = true
-      old_activation_enabled = false
-   Expected second result:
-      internal_address_blocked = true
-      status_fix_installed = true
-4. Stop and report any SQL error. Do not rerun old migrations or
-   delete any table, record or existing account.
+1 - CONFIGURE GOOGLE ONCE
+a. In Supabase Authentication > Sign In / Providers > Google, locate
+   the project's OAuth callback URI. It should be
+   https://xpqtenebdrhbgjdhydjw.supabase.co/auth/v1/callback
+   Confirm this in YOUR dashboard; use that exact callback.
+b. In https://console.cloud.google.com/ create/select a project for
+   Orange Pixel. In Google Auth Platform, configure branding,
+   audience (External), support email and developer contact.
+   Set up the OAuth consent screen, using the real app information
+   and privacy policy. Request only openid, email and profile scopes.
+c. In Google Auth Platform > Clients > Create client, choose Web
+   application. Authorized JavaScript origins: https://justus.qd.je
+   Authorized redirect URIs: the Supabase callback from step a.
+   Create. Copy Client ID and Client Secret into Supabase Google
+   provider settings privately; never paste the secret into chat,
+   GitHub, a ZIP, public config or a Render public variable.
+   Enable Google provider. Leave nonce/security checks enabled.
+d. In Supabase Authentication > URL Configuration, add this exact
+   Redirect URL: https://justus.qd.je/api/session/google-callback
+   Do not use a broad wildcard. Keep Site URL as your actual website.
+e. In Google's Audience section, use test users for the first test.
+   To invite public Google users, follow Google Auth Platform's
+   publishing and any brand/domain verification requirements; testing
+   mode may restrict sign-in. Approval is not guaranteed or instant.
+   Official setup guide:
+   https://supabase.com/docs/guides/auth/social-sign-in/auth-google
 
-STEP 2 — PATCH YOUR CURRENT GITHUB REPOSITORY (WINDOWS)
-1. Extract the attached Just-Us-16.1-Public-Launch-Patch.zip into
-   Downloads. Open the folder containing package.json (version 16.1.0).
-2. Copy the CONTENTS of this patch folder (not the enclosing folder)
-   into C:\Users\Admin\Downloads\just-us-launch. Replace files when
-   prompted. Existing files not in this patch must stay in place.
-   Do not remove .git, .env, public/chat11.js or other existing files.
-3. Open PowerShell in the existing repository and verify:
-   cd "$HOME\Downloads\just-us-launch"
-   Get-Content package.json
-   git status --short
-   npm test
-4. Check that the changed files are expected. No .env, .env.local,
-   private key, node_modules, or backup should be staged.
-   git add package.json .env.example START-HERE.txt TEST-RESULTS-16.1.txt public/app.js public/index.html public/aurora.css public/privacy.html server/deployment.mjs server/local.mjs server/session.mjs database/22-public-buyer-registration.sql database/23-verify-public-registration.sql tests/hosted-launch.test.mjs tests/security15.test.mjs tests/public-registration.test.mjs tests/privacy-policy.test.mjs tests/public-beta-disclaimer.test.mjs
-   git diff --cached --stat
-   git commit -m "Just Us 16.1 Public Launch Beta"
-   git push origin main
-5. Confirm the push shows main -> main (new commit) and not an error.
+2 - PATCH GITHUB (Windows)
+Extract Just-Us-16.2-Google-Verification-Patch.zip in Downloads.
+Copy CONTENTS of its inner folder with package.json into
+C:\Users\Admin\Downloads\just-us-launch. Replace files when asked.
+Do not remove other files, .git, .env or node_modules.
+Run PowerShell in the existing repository:
+  cd "$HOME\Downloads\just-us-launch"
+  Get-Content package.json
+  npm test
+  git status --short
+Expected: version 16.2.0 and 99 tests passing if the 16.1 call
+regression fix and all tests were committed as instructed.
+Stage only these patch files:
+  git add -- .env.example package.json START-HERE.txt TEST-RESULTS-16.2.txt public/app.js public/privacy.html server/deployment.mjs server/local.mjs server/session.mjs tests/google-verification.test.mjs
+  git diff --cached --stat
+  git commit -m "Just Us 16.2 Google Buyer Verification"
+  git push origin main
+Never stage the private .env or OAuth credentials.
 
-STEP 3 — DEPLOY 16.1 FIRST, THEN ENABLE REGISTRATION
-1. In Render, open the existing just-us-launch web service. Confirm
-   the latest pushed commit deploys and reports Live. If needed,
-   Manual Deploy > Deploy latest commit.
-2. Check startup log says Just Us 16.1 hosted beta.
-3. ONLY AFTER 16.1 is live, open Render > Environment, find
-      JUSTUS_ALLOW_SIGNUP
-   and set its value to true. Save changes and wait for redeployment.
-   If missing, add it. The previous 16.0 server refuses to start if
-   this flag is true, so follow this order.
-4. Keep JUSTUS_PASSWORD_PEPPER, server secret, Supabase URL,
-   publishable key, origin and existing Gmail SMTP settings unchanged.
-   For local testing, set JUSTUS_ALLOW_SIGNUP=true in private .env.
-5. Configure JUSTUS_SUPPORT_EMAIL in Render Environment to a real,
-   monitored public support inbox you control before inviting public
-   testers. It appears in the Privacy Policy, including for people
-   without an account. Do not enter a password or SMTP secret here.
-6. To close new buyer registration again, set this variable to false.
-   Already registered buyers can still verify their emails.
+3 - RENDER
+Deploy the latest commit on the existing Render service and verify
+the startup log says Just Us 16.2 hosted beta.
+Only after Google and its redirect URLs are configured, add
+  JUSTUS_GOOGLE_SIGNIN=true
+to the Render service Environment, save and redeploy.
+Keep JUSTUS_ALLOW_SIGNUP=true if public testing is intended; if false,
+the application only permits already-approved buyers to finish Google
+sign-in (Supabase may still create an unapproved Auth-only identity).
+Keep the existing stable password pepper, Supabase credentials,
+support email and SMTP values unchanged.
+Set JUSTUS_GOOGLE_SIGNIN=false to hide/disable Google's flow.
+Do not enable public launch before completing this live checklist.
 
-STEP 4 — SUPABASE EMAIL TEMPLATES
-The user's screenshot showed Allow new users to sign up, email provider
-and Confirm email were enabled, so keep these enabled. Check the
-Authentication email templates: BOTH Confirm signup (new or unconfirmed
-emails) and Magic link (existing accounts) must display a numeric code
-using the template variable {{ .Token }}. Keep the appropriate subjects
-and existing SMTP configuration. Example HTML body:
-  <p>Your Just Us verification code is:</p>
-  <h2>{{ .Token }}</h2>
-  <p>Enter the most recent code in Just Us. Do not share it.</p>
-Don't replace Gmail credentials simply because new emails failed before.
-Supabase Auth still enforces its own email delivery and verification
-limits. Source: https://supabase.com/docs/guides/auth/auth-email-passwordless
+4 - LIVE CHECKLIST
+- Open https://justus.qd.je/buyer in an incognito browser.
+- Confirm Continue with Google and the public beta disclaimer appear.
+- Choose a permitted new Gmail test account. Google should direct back
+  to Just Us; no email OTP should be necessary.
+- Buyer completes consent, username/password, trial or approved plan,
+  and partner's permanent account. Verify both chat logins work.
+- Verify returning buyer can continue without resetting password.
+- Try a blocked or removed account only if you control it; confirm the
+  application refuses it and no new trial or paid plan is granted.
+- Check existing chat history and audio/video calls with both accounts.
+- If the server restarts mid-flow or the browser blocks cookies, restart
+  Google verification; pending attempts expire after ten minutes.
+- If Google refuses public users, check Audience/publishing,
+  Google provider status and the exact Redirect URL; do not bypass
+  Google security checks. For non-Google/non-authoritative addresses
+  use OTP. Google OAuth bypasses email delivery but not all auth quotas.
 
-STEP 5 — TEST THE COMPLETE FLOW
-1. Open https://justus.qd.je/buyer in a private/incognito browser.
-2. Use a real test mailbox you control which is NOT listed in Auth
-   or the Just Us admin panel. Request a verification code.
-3. Check inbox/spam. Use the newest code. Never share your OTP.
-4. After verification, complete account consent, permanent username
-   and password, then create the partner's permanent login.
-5. Verify both can sign in. Confirm free trial access is valid and
-   there is no first-time partner activation step.
-6. Check /admin: the new buyer appears. Verify a normal buyer cannot
-   open admin controls and cannot assign a paid grant.
-7. Test a previous buyer, expired access, partner removal/restore and
-   paused access. Check that existing records and calls still work.
-
-If signup does not work, inspect Render logs and Supabase Auth logs for
-the latest error. If the email send is rejected, the app now shows an
-error rather than falsely claiming success. If no email arrives despite
-accepted sending, inspect Gmail spam and provider delivery/rate limits.
-Do not share screenshots containing active OTPs or server secrets.
-
-TESTING & LIMITS
-86 automated tests passed against mock Auth responses and source checks.
-The live Supabase migration, web browser and actual Gmail delivery were
-not exercised here. This remains an adult public testing beta, with no live
-payment collection or end-to-end encryption. Public trial signup is
-subject to the existing 50-place cap and provider rate limits; consider
-provider CAPTCHA/abuse controls before wider release. The new backend
-adds an in-process per-email attempt budget in addition to existing
-per-source protections. Keep public signup off if abuse is observed
-until controls are reviewed.
-
-PUBLIC BETA DISCLAIMER AND RELEASE LIMITS
-The notices are draft testing terms, not a compliance certificate.
-Resolve the public support/contact, data retention and deletion process,
-consent, security and applicable legal requirements before a wider
-commercial release. A disclaimer does not replace these obligations.
+LIMITATIONS
+The tests use simulated Auth responses, not a real Google sign-in or
+deployed browser. Real Google setup/mode/brand requirements must be
+completed on your account. Email OTP fallback still depends on SMTP
+and Supabase limits. Existing public testing/legal/privacy/security
+limitations remain: review retention, support and applicable law; do
+not collect sensitive/intimate content or promise end-to-end encryption.

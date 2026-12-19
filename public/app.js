@@ -18,7 +18,7 @@ const footer='<footer class="foot"><span class="foot-company"><span>Powered by</
 let user,state,poll=null,screenVersion=0,refreshing=false,loading=false,chatDispose=null;
 const adminRoute=()=>globalThis.location?.pathname==='/admin';
 const buyerRoute=()=>globalThis.location?.pathname==='/buyer';
-const signedOutScreen=()=>adminRoute()?adminLogin():buyerRoute()?emailSignup():landing();
+const signedOutScreen=()=>adminRoute()?adminLogin():buyerRoute()?buyerSignup():landing();
 const PLANS={trial:{name:'Premium trial'},basic:{name:'Basic'},premium:{name:'Premium'}};
 const formatDate=d=>d?new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}):'—';
 const days=d=>Math.max(0,Math.ceil((new Date(d).getTime()-Date.now())/86400000));
@@ -52,6 +52,17 @@ async function rpc(name,args={}){
 async function busy(button,fn){if(button)button.disabled=true;try{await fn()}catch(e){status(e?.message||'Something went wrong.')}finally{if(button)button.disabled=false}}
 async function api(body){let res;try{res=await fetch('/api/chat-auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch{throw Error('Local login server unavailable.')};let data;try{data=await res.json()}catch{throw Error('Run npm run dev in the new project folder.')};if(!res.ok){const e=Error(data.error||'Request failed.');e.code=data.code;throw e}return data}
 function authForm(id,inner,submit){authShell('<form id="'+id+'">'+inner+'</form>');$(id).onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button[type=submit]'),submit)}}
+function buyerSignup(){
+ if(!cfg.googleSignIn)return emailSignup();
+ authShell('<p class="step-label">'+(cfg.allowSignup?'BUYER REGISTRATION':'INVITATION-ONLY BETA')+'</p><h1>Verify your account</h1><p class="muted">Use Google for quick verification, then set up both permanent chat logins. No email code is needed when using Google.</p>'+betaNotice+'<div class="stack buyer-verification"><button type="button" class="primary google-sign-in" id="googleStart">Continue with Google</button><button type="button" class="secondary" id="useEmailCode">Use email verification instead</button><button type="button" class="link" id="accountSignIn">Already registered? Account sign in</button></div>');
+ $('googleStart').onclick=()=>busy($('googleStart'),async()=>{
+  const data=await localRequest('/api/session',{action:'google-start'});
+  const next=new URL(data.url);
+  if(next.origin!==cfg.url||next.pathname!=='/auth/v1/authorize'||next.searchParams.get('provider')!=='google')throw Error('Invalid Google sign-in response.');
+  location.assign(next.href);
+ });
+ $('useEmailCode').onclick=emailSignup;$('accountSignIn').onclick=emailLogin;
+}
 function emailSignup(){
  authForm('emailForm','<p class="step-label">'+(cfg.allowSignup?'BUYER REGISTRATION':'INVITATION-ONLY BETA')+'</p><h1>Verify your email</h1><p class="muted">'+(cfg.allowSignup?'Enter your email to create or recover your buyer account. Verify the code to set up permanent couple logins.':'Ask Orange Pixel to approve your email first. If approved, an email code will allow you to set up your own login.')+'</p>'+betaNotice+'<label for="email">Email address</label><input type="email" id="email" autocomplete="email" required><button class="primary" type="submit">Send verification code</button><button type="button" class="link" id="accountSignIn">Already registered? Account sign in</button>',async()=>{
   const email=$('email').value.trim();await localRequest('/api/session',{action:'email-code',email});emailCode(email);
@@ -66,7 +77,7 @@ function emailCode(email){
  });
 }
 function ownerPasswordRecovery(){
- authForm('recoverOwner','<h1>Email verified</h1><p class="muted">Choose a new chat password, or continue to your space.</p><label for="newPw">New password</label><input id="newPw" type="password" autocomplete="new-password" required><label for="confirmNew">Confirm password</label><input id="confirmNew" type="password" autocomplete="new-password" required><button type="submit">Update password</button><button type="button" class="link" id="continueSpace">Continue to chat</button>',async()=>{
+ authForm('recoverOwner','<h1>Buyer verified</h1><p class="muted">Your existing password stays the same unless you choose to change it.</p><label for="newPw">New password</label><input id="newPw" type="password" autocomplete="new-password" required><label for="confirmNew">Confirm password</label><input id="confirmNew" type="password" autocomplete="new-password" required><button type="submit">Update password</button><button type="button" class="link" id="continueSpace">Continue without changing password</button>',async()=>{
  const pw=$('newPw').value;if(!newPasswordOk(pw,minimumPassword)||pw!==$('confirmNew').value)throw Error('Choose a unique password of at least 4 characters and confirm it.');
  await localRequest('/api/session/password',{userId:user.id,password:pw});await dashboard();
  });$('continueSpace').onclick=dashboard;
@@ -74,7 +85,7 @@ function ownerPasswordRecovery(){
 function emailLogin(){
  authForm('emailLogin','<h1>Account sign in</h1><p class="muted">Use your verified email for initial setup or account recovery.</p><label for="email">Email</label><input id="email" type="email" autocomplete="email" required><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button type="submit" class="primary">Sign in</button><button class="link" type="button" id="emailStart">Verify email instead</button>',async()=>{
   const data=await localRequest('/api/session',{action:'email-login',email:$('email').value.trim(),password:$('password').value});user=data.user;await dashboard();
- });$('emailStart').onclick=emailSignup
+ });$('emailStart').onclick=buyerSignup
 }
 function chatLogin(){
  authForm('login','<h1>Welcome back.</h1><p class="muted">Log in to your private space.</p><label for="username">Username or email</label><input id="username" autocomplete="username" required placeholder="Your chat username"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required><button class="primary" type="submit">Log in</button><div class="actions"><button type="button" class="link" id="ownerRecovery">Buyer registration or recovery</button></div>',async()=>{
@@ -385,8 +396,16 @@ function feedbackDialog(){
 function safetyDialog(){const d=document.createElement('dialog');d.innerHTML='<div class="dialog-head"><h2>Space safety</h2><button class="quiet" id="dismissSafety">Close</button></div><p>Closing ends access for both members. Blocking prevents future connections between these account identities. A different account may not be recognized. Reports are stored for operator review.</p><div class="stack"><button id="closeSpace" class="secondary">Close space</button><button id="blockSpace" class="danger">Block partner & close</button><label for="reason">Report partner (5–1000 characters)</label><textarea id="reason" rows="4" maxlength="1000" class="invite-code"></textarea><button id="reportSpace" class="danger">Report, block & close</button></div>';document.body.append(d);d.addEventListener('close',()=>d.remove());d.querySelector('#dismissSafety').onclick=()=>d.close();d.querySelector('#closeSpace').onclick=()=>closeSpace(false,null,d);d.querySelector('#blockSpace').onclick=()=>closeSpace(true,null,d);d.querySelector('#reportSpace').onclick=()=>{const reason=d.querySelector('#reason').value.trim();if(reason.length<5)return alert('Please enter a report reason.');closeSpace(true,reason,d)};d.showModal()}
 async function closeSpace(block,reason=null,dialog=null){if(!confirm('Close this space for both people? Server records may be retained.'))return;try{await rpc('ju9_close',{p_block:block,p_reason:reason});dialog?.close();await dashboard()}catch(e){alert(e.message)}}
 async function init(){
- if(adminRoute())adminLogin();else if(buyerRoute())emailSignup();else landing();
- try{const session=await localRequest('/api/session');user=session.user;if(user)await dashboard()}
- catch(e){if(adminRoute())status(e.message||'Could not connect. Try again.')}
+ const result=buyerRoute()?new URLSearchParams(location.search).get('google'):null;
+ if(result)history.replaceState(null,'','/buyer');
+ if(adminRoute())adminLogin();else if(buyerRoute())buyerSignup();else landing();
+ try{
+  const session=await localRequest('/api/session');user=session.user;
+  if(user){
+   if(result==='ok'){const st=await rpc('ju10_status');if(st.username&&st.owner){ownerPasswordRecovery();return}}
+   await dashboard();return;
+  }
+  if(result){const messages={ok:'Sign-in session unavailable. Try Google again.',retry:'Google sign-in could not finish. Please try again.',disabled:'Google sign-in is not enabled.',busy:'Sign-in is temporarily rate limited. Wait a few minutes.',denied:'Buyer account setup is unavailable. Contact Orange Pixel.',email:'Google could not confirm ownership of this mailbox. Use email verification instead.'};status(messages[result]||messages.retry)}
+ }catch(e){if(adminRoute()||buyerRoute())status(e.message||'Could not connect. Try again.')}
 }
 if(app)init();

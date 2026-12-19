@@ -1,5 +1,5 @@
 // Local beta session bridge. Supabase still enforces every user RPC and entitlement.
-import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {randomBytes,timingSafeEqual,createHash} from 'node:crypto';
 import {loginLimiter,operationLimiter,windowLimiter} from './limits.mjs';
 import {LOCAL_ORIGINS,originAllowed} from './deployment.mjs';
 import {newPasswordOk} from '../public/password-policy.js';
@@ -25,6 +25,50 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
  const allowAttempt=loginLimiter(clock),allowOperation=operationLimiter(clock);
  const otpTargetLimit=windowLimiter({clock});
  const publicSignup=env.JUSTUS_ALLOW_SIGNUP==='true';
+ const googleEnabled=hosted&&env.JUSTUS_GOOGLE_SIGNIN==='true'&&origins.size===1;
+ const googleAttempts=new Map(),googleCookie='__Host-ju_google_attempt';
+ const googleCookieValue=(id,max=600)=>googleCookie+'='+id+'; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age='+max;
+ const googleAttemptId=request=>{
+  const pairs=(request.headers.get('cookie')||'').split(';').map(v=>v.trim()).filter(v=>v.startsWith(googleCookie+'='));
+  const id=pairs.length===1?pairs[0].slice(googleCookie.length+1):'';
+  return /^[a-f0-9]{64}$/.test(id)?id:null;
+ };
+ const googleRedirect=(result,sessionCookie=null)=>new Response(null,{status:303,headers:{
+  'Cache-Control':'no-store','Referrer-Policy':'no-referrer',Location:'/buyer?google='+result,
+  'Set-Cookie':sessionCookie||googleCookieValue('',0)
+ }});
+ function pruneGoogle(){for(const [id,a] of googleAttempts)if(a.until<=clock())googleAttempts.delete(id)}
+ function startGoogle(c,request,source){
+  if(!googleEnabled||!secret)return fail('Google sign-in is not configured.',503);
+  if(sessions.has(sid(request)))return fail('Sign out before using Google sign-in.',409);
+  if(!allowAttempt(source,'google-start','buyer'))return fail('Too many sign-in attempts. Wait five minutes.',429);
+  pruneGoogle();
+  const old=googleAttemptId(request);if(old)googleAttempts.delete(old);
+  if(googleAttempts.size>=300)return fail('Sign-in busy. Try again shortly.',503);
+  const id=randomBytes(32).toString('hex'),verifier=randomBytes(48).toString('base64url');
+  const authorize=new URL(c.base+'/auth/v1/authorize');
+  authorize.searchParams.set('provider','google');
+  authorize.searchParams.set('redirect_to',[...origins][0]+'/api/session/google-callback');
+  authorize.searchParams.set('code_challenge',createHash('sha256').update(verifier).digest('base64url'));
+  authorize.searchParams.set('code_challenge_method','s256');
+  authorize.searchParams.set('prompt','select_account');
+  googleAttempts.set(id,{verifier,until:clock()+600000});
+  return res({url:authorize.toString()},200,{'Set-Cookie':googleCookieValue(id)});
+ }
+ // The provider's verified identity, not editable user metadata, establishes
+ // Google's ownership of the mailbox. For non-Gmail / non-Workspace addresses
+ // Google is not always authoritative; offer email OTP verification instead.
+ function googleMailbox(u){
+  const email=String(u?.email||'').trim().toLowerCase();
+  if(!validEmail(email)||!u.email_confirmed_at||!Array.isArray(u.identities))return null;
+  const domain=email.slice(email.lastIndexOf('@')+1);
+  return u.identities.some(i=>{
+   const d=i?.identity_data;
+   return i?.provider==='google'&&String(d?.email||'').toLowerCase()===email&&d.email_verified===true&&
+    (domain==='gmail.com'||String(d.hd||'').toLowerCase()===domain);
+  })?email:null;
+ }
+
  const validEmail=e=>typeof e==='string'&&e.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
  const jwtClaims=t=>{try{return JSON.parse(Buffer.from(t.split('.')[1],'base64url').toString())}catch{return {}}};
  const same=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -77,13 +121,14 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
   const check=await upstream(c,'/auth/v1/user','GET',undefined,tokens.access_token);
   if(check.r.status===429)return fail('Authentication is rate limited. Wait before signing in again.',429,'AUTH_RATE_LIMITED');
   if(!check.r.ok||!check.value?.id)return fail('Could not verify this login. Sign in again.',401);
-  if(method==='otp'){
+  if(method==='otp'||method==='google'){
    // Do not trust a submitted ID or auth metadata from the client. Match the
    // verified identity to the requested email and recheck it in SQL.
+   if(method==='google')expectedEmail=googleMailbox(check.value);
    if(!expectedEmail||String(check.value.email||'').toLowerCase()!==expectedEmail||!check.value.email_confirmed_at)
-    return fail('Could not confirm this email. Request a new code.',401);
+    return fail('Could not confirm this email. Use email verification instead.',401);
    const registered=await registrationRpc(c,'ju17_register_verified_buyer',{p_uid:check.value.id,p_email:expectedEmail,p_allow_public:publicSignup});
-   if(!registered.r.ok)return fail('Buyer setup temporarily unavailable. Please request a new code and try again.',503);
+   if(!registered.r.ok)return fail('Buyer setup temporarily unavailable. Please sign in and try again.',503);
    if(registered.value!==true)return fail('Account setup is unavailable. Contact Orange Pixel.',403);
   }
   prune();
@@ -129,6 +174,29 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
  return async function handle(request,source='local'){
   let release=null;
   const url=new URL(request.url),path=url.pathname;
+  // The exact top-level OAuth callback is the only cross-site GET exception.
+  // It never trusts browser-supplied tokens, email addresses or redirect URLs.
+  if(path==='/api/session/google-callback'){
+   if(request.method!=='GET'||!origins.has(url.origin))return fail('Request origin not allowed.',403);
+   if(!googleEnabled||!secret)return googleRedirect('disabled');
+   pruneGoogle();
+   const id=googleAttemptId(request),attempt=id&&googleAttempts.get(id);
+   if(!attempt)return googleRedirect('retry');
+   googleAttempts.delete(id);
+   const code=url.searchParams.get('code');
+   if(url.searchParams.has('error')||!code||code.length>512||!/^[-A-Za-z0-9._~]+$/.test(code))return googleRedirect('retry');
+   if(!allowAttempt(source,'google-callback','buyer')||authInFlight>=12)return googleRedirect('busy');
+   const c=config();if(!c)return googleRedirect('retry');
+   authInFlight++;
+   try{
+    const exchanged=await upstream(c,'/auth/v1/token?grant_type=pkce','POST',{auth_code:code,code_verifier:attempt.verifier});
+    if(exchanged.r.status===429)return googleRedirect('busy');
+    if(!exchanged.r.ok)return googleRedirect('retry');
+    const adopted=await adopt(c,request,exchanged.value,'google');
+    if(!adopted.ok)return googleRedirect(adopted.status===403?'denied':adopted.status===429?'busy':adopted.status===401?'email':'retry');
+    return googleRedirect('ok',adopted.headers.get('set-cookie'));
+   }catch(e){safeLog('google callback',e?.name||'Error');return googleRedirect('retry')}finally{authInFlight--}
+  }
   if(!originAllowed(request,origins,hosted))return fail('Request origin not allowed.',403);
   const c=config();if(!c)return fail('Local .env configuration is missing.',503);
   prune();
@@ -143,6 +211,7 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
     const data=await body(request,16000);
     if(authInFlight>=12)return fail('Authentication busy. Try again shortly.',429);
     authInFlight++;release=()=>{authInFlight--};
+    if(data.action==='google-start')return startGoogle(c,request,source);
     if(data.action==='email-code'||data.action==='verify-code'){
      const email=String(data.email||'').trim().toLowerCase();
      if(!validEmail(email))return fail('Enter a valid email.',400);
@@ -238,9 +307,9 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
    }
    if(path==='/api/session/password'){
     if(clock()-s.created>10*60000)return fail('Sign in again before changing your password.',403);
-    // Bootstrap only via recent verified email code, or require current password.
+    // Bootstrap only via recent verified buyer email or Google, or require current password.
     let currentEffective;
-    if(s.authMethod!=='otp'){
+    if(s.authMethod!=='otp'&&s.authMethod!=='google'){
      if(typeof data.currentPassword!=='string'||!data.currentPassword||Buffer.byteLength(data.currentPassword)>256||!allowAttempt(source,'password-change',s.user.id))return fail('Confirm your current password.',403);
      const {result:confirmed,effective}=await verifyPassword(env,s.user.email,data.currentPassword,password=>upstream(c,'/auth/v1/token?grant_type=password','POST',{email:s.user.email,password}));
      currentEffective=effective;

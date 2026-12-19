@@ -14,7 +14,7 @@ for(const chapter of ['ray-optics','integrals']){
  for(let i=1;i<=17;i++){const f='library/'+chapter+'-'+String(i).padStart(2,'0')+'.png';allowed.set('/'+f,f)}
 }
 const mime={pdf:'application/pdf',png:'image/png',webp:'image/webp',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml'};
-const apiPaths=new Set(['/api/chat-auth','/api/session','/api/session/logout','/api/session/password','/api/session/mfa','/api/accounts','/api/rpc']);
+const apiPaths=new Set(['/api/chat-auth','/api/session','/api/session/logout','/api/session/password','/api/session/mfa','/api/session/google-callback','/api/accounts','/api/rpc']);
 const inlineScriptHashes=async()=>{
  const hashes=new Set();
  for(const file of ['index.html','privacy.html','study.html','reader.html']){
@@ -102,7 +102,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const hosted=process.argv.includes('--hosted');
   const {server,settings}=await createJustUsServer({hosted});
-  server.listen(settings.port,settings.host,()=>console.log('Just Us 16.1 '+(hosted?'hosted beta':'local beta')+': '+settings.origin));
+  server.listen(settings.port,settings.host,()=>console.log('Just Us 16.2 '+(hosted?'hosted beta':'local beta')+': '+settings.origin));
   for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),10000).unref()});
  }catch(e){console.error('Just Us configuration error:',e.message);process.exitCode=1}
 }
