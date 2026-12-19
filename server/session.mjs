@@ -1,6 +1,6 @@
 // Local beta session bridge. Supabase still enforces every user RPC and entitlement.
 import {randomBytes,timingSafeEqual} from 'node:crypto';
-import {loginLimiter,operationLimiter} from './limits.mjs';
+import {loginLimiter,operationLimiter,windowLimiter} from './limits.mjs';
 import {LOCAL_ORIGINS,originAllowed} from './deployment.mjs';
 import {newPasswordOk} from '../public/password-policy.js';
 import {authPassword,verifyPassword,ADMIN_MIN,CHAT_MIN} from './credentials.mjs';
@@ -23,6 +23,8 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
  const cookie=(id,max=86400)=>cookieName+"="+id+"; Path=/; HttpOnly; SameSite=Strict; Max-Age="+max+(hosted?"; Secure":"");
  const sid=request=>{const pair=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(cookieName+"="));if(pair.length!==1)return null;const id=pair[0].slice(cookieName.length+1);return /^[a-f0-9]{64}$/.test(id)?id:null};
  const allowAttempt=loginLimiter(clock),allowOperation=operationLimiter(clock);
+ const otpTargetLimit=windowLimiter({clock});
+ const publicSignup=env.JUSTUS_ALLOW_SIGNUP==='true';
  const validEmail=e=>typeof e==='string'&&e.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
  const jwtClaims=t=>{try{return JSON.parse(Buffer.from(t.split('.')[1],'base64url').toString())}catch{return {}}};
  const same=(a,b)=>typeof a==='string'&&typeof b==='string'&&Buffer.byteLength(a)===Buffer.byteLength(b)&&timingSafeEqual(Buffer.from(a),Buffer.from(b));
@@ -62,11 +64,28 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
   if(!r.ok)safeLog(method,path.split('?')[0],r.status,String(value?.code||'').replace(/[^A-Za-z0-9_]/g,'').slice(0,64));
   return{r,value};
  }
- async function adopt(c,request,tokens,method='password'){
+ async function registrationRpc(c,name,args){
+  const headers={apikey:secret,'Content-Type':'application/json'};
+  if(!secret.startsWith('sb_secret_'))headers.Authorization='Bearer '+secret;
+  const r=await fetcher(c.base+'/rest/v1/rpc/'+name,{method:'POST',headers,body:JSON.stringify(args),signal:AbortSignal.timeout(8000)});
+  let value=null;try{value=await r.json()}catch{}
+  if(!r.ok)safeLog('POST','/rest/v1/rpc/'+name,r.status,String(value?.code||'').replace(/[^A-Za-z0-9_]/g,'').slice(0,64));
+  return {r,value};
+ }
+ async function adopt(c,request,tokens,method='password',expectedEmail=null){
   if(typeof tokens?.access_token!=='string'||typeof tokens?.refresh_token!=='string'||!expiry(tokens.access_token))return fail('Login session could not be established.',401);
   const check=await upstream(c,'/auth/v1/user','GET',undefined,tokens.access_token);
   if(check.r.status===429)return fail('Authentication is rate limited. Wait before signing in again.',429,'AUTH_RATE_LIMITED');
   if(!check.r.ok||!check.value?.id)return fail('Could not verify this login. Sign in again.',401);
+  if(method==='otp'){
+   // Do not trust a submitted ID or auth metadata from the client. Match the
+   // verified identity to the requested email and recheck it in SQL.
+   if(!expectedEmail||String(check.value.email||'').toLowerCase()!==expectedEmail||!check.value.email_confirmed_at)
+    return fail('Could not confirm this email. Request a new code.',401);
+   const registered=await registrationRpc(c,'ju17_register_verified_buyer',{p_uid:check.value.id,p_email:expectedEmail,p_allow_public:publicSignup});
+   if(!registered.r.ok)return fail('Buyer setup temporarily unavailable. Please request a new code and try again.',503);
+   if(registered.value!==true)return fail('Account setup is unavailable. Contact Orange Pixel.',403);
+  }
   prune();
   const existing=sid(request);
   if(existing)sessions.delete(existing);
@@ -129,21 +148,27 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
      if(!validEmail(email))return fail('Enter a valid email.',400);
      if(!allowAttempt(source,data.action,email))return fail('Too many attempts. Wait five minutes.',429);
      if(!secret)return fail('Email service unavailable.',503);
-     // Check approval at both issuance and verification, without disclosing account existence.
-     const headers={apikey:secret,'Content-Type':'application/json'};
-     if(!secret.startsWith('sb_secret_'))headers.Authorization='Bearer '+secret;
-     const check=await fetcher(c.base+'/rest/v1/rpc/ju15_email_allowed',{method:'POST',headers,body:JSON.stringify({p_email:email}),signal:AbortSignal.timeout(8000)});
-     if(!check.ok)return fail('Email service temporarily unavailable.',503);
-     const approved=await check.json()===true;
+     // Enforce a second, cross-source target budget. Provider-side limits
+     // still apply; no raw OTP or email is written to production logs.
+     if(!otpTargetLimit(data.action+':'+email,data.action==='email-code'?3:8))
+      return fail('Too many email code attempts. Wait five minutes.',429,'AUTH_RATE_LIMITED');
+     const policy=await registrationRpc(c,'ju17_buyer_email_policy',{p_email:email});
+     if(!policy.r.ok||!['approved','new','blocked'].includes(policy.value))
+      return fail('Email service temporarily unavailable.',503);
+     const permitted=policy.value==='approved'||(policy.value==='new'&&publicSignup);
      if(data.action==='email-code'){
-      if(approved)await upstream(c,'/auth/v1/otp','POST',{email,create_user:false});
+      if(!permitted)return res({ok:true}); // No account-existence disclosure.
+      const sent=await upstream(c,'/auth/v1/otp','POST',{email,create_user:policy.value==='new'});
+      if(sent.r.status===429)return fail('Email delivery is rate limited. Wait a few minutes and try again.',429,'AUTH_RATE_LIMITED');
+      if(!sent.r.ok)return fail('Could not send the email code. Try again later or contact Orange Pixel.',503,'EMAIL_SEND_FAILED');
       return res({ok:true});
      }
-     if(!approved)return fail('Email code invalid or expired.',401);
+     if(!permitted)return fail('Email code invalid or expired.',401);
      if(typeof data.code!=='string'||!/^\d{6,8}$/.test(data.code))return fail('Enter the email code.',400);
      const result=await upstream(c,'/auth/v1/verify','POST',{email,token:data.code,type:'email'});
-     if(!result.r.ok)return fail('Email code invalid or expired.',401);
-     return await adopt(c,request,result.value,'otp');
+     if(result.r.status===429)return fail('Verification is rate limited. Wait and request a new code.',429,'AUTH_RATE_LIMITED');
+     if(!result.r.ok)return fail('Email code invalid or expired. Request a new code and use the newest email.',401);
+     return await adopt(c,request,result.value,'otp',email);
     }
     if(data.action==='email-login'){
      const email=String(data.email||'').trim(),password=String(data.password||'');

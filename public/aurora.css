@@ -457,3 +457,13 @@ dialog::backdrop,.adm-dialog::backdrop,.ju-feedback-dialog::backdrop{background:
 
 /* Permanent account management */
 .adm-removed{background:#fce5e5;color:#9b2828}.adm-setup{background:#fef0c7;color:#7a5100}.buyer-open-chat{display:block;text-align:center;background:var(--brand-gradient,#ffe54c);color:#171717;padding:13px 18px;border-radius:12px;font-weight:700;text-decoration:none}.adm-dialog form{display:grid;gap:10px}.adm-dialog .stack{margin:12px 0}.adm-card-head .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.adm-dialog{max-height:90dvh;overflow:auto}
+
+/* Public testing limitations are visible before registration. */
+.beta-disclaimer{box-sizing:border-box;width:100%;margin:14px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);color:var(--ink);text-align:left;font-size:.85rem;line-height:1.5}
+.beta-disclaimer strong{display:block;font-size:.86rem;margin:0 0 4px}
+.beta-disclaimer p{margin:0;color:var(--muted);font-size:inherit;line-height:inherit}
+.hero-copy .beta-disclaimer{max-width:440px}
+.auth-panel .beta-disclaimer{margin:0 0 16px}
+.landing-privacy .link,.consent-policy .link{font:inherit;font-weight:650;padding:0;min-height:0;text-decoration:underline;text-underline-offset:3px}
+#terms h3{font-size:1rem;margin:18px 0 6px}
+#terms p{font-size:.9rem;line-height:1.6}

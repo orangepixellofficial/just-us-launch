@@ -1,0 +1,24 @@
+JUST US 16.1 TEST REPORT
+Node.js local automated suite: 86 passed, 0 failed.
+
+New tests cover:
+- New public email requests OTP with create_user=true.
+- Buyer approval happens after valid OTP and verified Auth identity,
+  and only the trusted backend supplies the verified user ID.
+- Approved buyer recovery works with public signup switched off.
+- Admin/removed/partner policy denial prevents OTP and enrollment.
+- Bad OTP, mismatched or unconfirmed email and denied enrollment
+  cannot create an application session.
+- Upstream send failures and throttling are surfaced.
+- Per-email request budgets across sources.
+- SQL static checks for restricted permissions, no automatic paid
+  or trial grants, and qualified ju10_status pending-plan columns.
+- Disclaimer shown before registration and on landing; terms and
+  privacy disclose actual beta, payment and encryption limits.
+- Existing privacy contact rendering and consent checks still pass.
+- All retained existing regression tests, hosted startup, credentials,
+  admin-access, sessions, chat and partner creation passed.
+
+Limitations: Mocked network responses and static SQL checks, not actual
+PostgreSQL execution, browser testing, SMTP delivery or live deployment.
+Run migrations 22/23 and the manual staging workflow before launch.

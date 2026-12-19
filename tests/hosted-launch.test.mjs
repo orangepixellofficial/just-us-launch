@@ -21,14 +21,16 @@ test('hosted deployment accepts only explicit HTTPS origin and valid public and 
  assert.equal(loadDeployment({...env,SUPABASE_PUBLISHABLE_KEY:jwt('anon'),JUSTUS_SERVER_SECRET:jwt('service_role')},{hosted:true}).publicConfig.key,jwt('anon'));
  assert.equal(loadDeployment(env).minPasswordLength,4);assert.equal(loadDeployment(env).host,'127.0.0.1');
 });
-test('public signup is disabled even if SMTP and support are configured',()=>{
- for(const extra of [{},{JUSTUS_SUPPORT_EMAIL:'support@example.com'},{JUSTUS_SMTP_READY:'true'},{JUSTUS_SMTP_READY:'true',JUSTUS_SUPPORT_EMAIL:'<script>bad</script>'}])assert.throws(()=>loadDeployment({...env,JUSTUS_ALLOW_SIGNUP:'true',...extra},{hosted:true}));
- assert.throws(()=>loadDeployment({...env,JUSTUS_ALLOW_SIGNUP:'true',JUSTUS_SMTP_READY:'true',JUSTUS_SUPPORT_EMAIL:'support@example.com'},{hosted:true}));
+test('public buyer signup requires an explicit operator option; default remains restricted',()=>{
+ assert.equal(loadDeployment(env,{hosted:true}).publicConfig.allowSignup,false);
+ assert.equal(loadDeployment({...env,JUSTUS_ALLOW_SIGNUP:'true'},{hosted:true}).publicConfig.allowSignup,true);
+ assert.equal(loadDeployment({...env,JUSTUS_ALLOW_SIGNUP:'true'}).publicConfig.allowSignup,true);
+ assert.equal(loadDeployment({...env,JUSTUS_ALLOW_SIGNUP:'TRUE'},{hosted:true}).publicConfig.allowSignup,false);
 });
 async function start(t,opts={}){
  const calls=[];
  const fetcher=async(url,options)=>{
-  if(url.endsWith('ju16_accounts_ready'))return Response.json(true);
+  if(url.endsWith('ju17_registration_ready'))return Response.json(true);
   calls.push({url,headers:options.headers});
   if(url.endsWith('ju15_admin_identity'))return Response.json(false);
   if(url.endsWith('ju10_login_target'))return Response.json('owner@example.com');

@@ -81,10 +81,11 @@ test('email codes are sent and verified only for approved existing owners',async
  const calls=[];
  const fetcher=async(url,options)=>{
   calls.push({url,body:options.body?JSON.parse(options.body):null});
-  if(url.endsWith('ju15_email_allowed'))return response(JSON.parse(options.body).p_email==='approved@example.com');
+  if(url.endsWith('ju17_buyer_email_policy'))return response(JSON.parse(options.body).p_email==='approved@example.com'?'approved':'new');
+  if(url.endsWith('ju17_register_verified_buyer'))return response(true);
   if(url.endsWith('/otp'))return response({});
   if(url.endsWith('/verify'))return response({access_token:token('alice'),refresh_token:'mock'});
-  if(url.endsWith('/auth/v1/user'))return response({id:'alice',email:'approved@example.com'});
+  if(url.endsWith('/auth/v1/user'))return response({id:'alice',email:'approved@example.com',email_confirmed_at:'2026-12-19T00:00:00Z'});
   throw Error('unexpected URL');
  };
  const h=makeSessionBridge({env,origins,hosted:true,fetcher,login:async()=>response({},401)});

@@ -55,6 +55,8 @@ test('real elapsed call display handles invalid, minute and hour values',async()
  assert.equal(formatCallElapsed(start,base-1000),'');
  assert.equal(formatCallElapsed(null,base),'');
  const code=await read('public/chat11.js');
- assert.match(code,/formatCallElapsed\(current\?\.accepted_at\)/);
+ assert.match(code,/callClock\.start\(\)/);
+ assert.match(code,/callClock\.read\(\)/);
+ assert.match(code,/callClock\.reset\(\)/);
  assert.match(code,/clearInterval\(callClockTimer\)/);
 });

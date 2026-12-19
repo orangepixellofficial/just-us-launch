@@ -10,7 +10,7 @@ test('public privacy policy is linked from landing, footer and account consent',
  assert.match(app,/id="privacyAgree" required> I have read the Privacy Policy/);
  assert.match(app,/href="\/privacy\.html" target="_blank" rel="noopener noreferrer"/);
  assert.doesNotMatch(html,/<dialog id="privacy">/);
- assert.match(html,/<dialog id="terms">/);
+ assert.match(html,/<dialog id="terms"(?:\s[^>]*)?>/);
 });
 test('policy is readable without login, has working section anchors and states actual limitations',async()=>{
  const [policy,server]=await Promise.all([read('public/privacy.html'),read('server/local.mjs')]);

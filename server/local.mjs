@@ -29,8 +29,8 @@ export async function createJustUsServer({env=process.env,hosted=false,fetcher=f
   const key=env.JUSTUS_SERVER_SECRET||env.SUPABASE_SERVICE_ROLE_KEY;
   const headers={apikey:key,'Content-Type':'application/json'};
   if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
-  const check=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju16_accounts_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
-  if(!check.ok||await check.json()!==true)throw Error('Install and verify database/20-permanent-accounts.sql before hosted startup.');
+  const check=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju17_registration_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
+  if(!check.ok||await check.json()!==true)throw Error('Install and verify database/22-public-buyer-registration.sql before hosted startup.');
   if((env.JUSTUS_PASSWORD_PEPPER||'').length<32)throw Error('Configure the stable JUSTUS_PASSWORD_PEPPER environment secret before hosted startup.');
  }
  const {origins,minPasswordLength}=settings;
@@ -89,7 +89,7 @@ export async function createJustUsServer({env=process.env,hosted=false,fetcher=f
    else if(file==='privacy.html'&&hosted){
     content=await readFile(base+file,'utf8');
     content=content.replace('Supabase provides authentication and database services.','Supabase provides authentication and database services. Our web hosting provider processes requests and technical information needed to serve Just Us.');
-    if(settings.supportEmail)content=content.replace('A dedicated public support email for privacy requests, including requests from people without active accounts, will be added before public launch.','For privacy requests, including if you do not have an active account, contact <a href="mailto:'+settings.supportEmail+'">'+settings.supportEmail+'</a>.');
+    if(settings.supportEmail)content=content.replace('A dedicated public support email for privacy requests, including requests from people without active accounts, will be added before wider release beyond the public testing beta.','For privacy requests, including if you do not have an active account, contact <a href="mailto:'+settings.supportEmail+'">'+settings.supportEmail+'</a>.');
    }else content=req.method==='HEAD'?undefined:await readFile(base+file);
    return send(200,content,{'Content-Type':mime[file.split('.').pop()]});
   }catch{if(!res.headersSent)send(500,'Service temporarily unavailable');else res.destroy()}
@@ -102,7 +102,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const hosted=process.argv.includes('--hosted');
   const {server,settings}=await createJustUsServer({hosted});
-  server.listen(settings.port,settings.host,()=>console.log('Just Us 15.0 '+(hosted?'hosted beta':'local beta')+': '+settings.origin));
+  server.listen(settings.port,settings.host,()=>console.log('Just Us 16.1 '+(hosted?'hosted beta':'local beta')+': '+settings.origin));
   for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),10000).unref()});
  }catch(e){console.error('Just Us configuration error:',e.message);process.exitCode=1}
 }
