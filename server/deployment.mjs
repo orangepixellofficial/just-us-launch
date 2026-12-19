@@ -12,7 +12,7 @@ export function loadDeployment(env=process.env,{hosted=false}={}){
  const secret=env.JUSTUS_SERVER_SECRET||env.SUPABASE_SERVICE_ROLE_KEY;
  const credentialsValid=!!(url&&isPublicKey(key)&&isSecretKey(secret));
  const supportEmail=supportAddress(env.JUSTUS_SUPPORT_EMAIL);
- if(!hosted)return {hosted:false,origins:LOCAL_ORIGINS,host:'127.0.0.1',port:5173,origin:'http://127.0.0.1:5173',publicConfig:url&&isPublicKey(key)?{url,key,allowSignup:false,instagramUrl:instagram(env.JUSTUS_INSTAGRAM_URL),minPasswordLength:12}:null,supportEmail:null,minPasswordLength:12,credentialsValid};
+ if(!hosted)return {hosted:false,origins:LOCAL_ORIGINS,host:'127.0.0.1',port:5173,origin:'http://127.0.0.1:5173',publicConfig:url&&isPublicKey(key)?{url,key,allowSignup:false,instagramUrl:instagram(env.JUSTUS_INSTAGRAM_URL),minPasswordLength:4}:null,supportEmail:null,minPasswordLength:4,credentialsValid};
  const origin=httpsOrigin(env.JUSTUS_PUBLIC_ORIGIN||env.RENDER_EXTERNAL_URL);
  if(!origin)throw Error('Hosted mode requires an exact HTTPS JUSTUS_PUBLIC_ORIGIN or RENDER_EXTERNAL_URL.');
  if(!credentialsValid)throw Error('Hosted mode requires a valid Supabase URL, publishable key, and server-only secret key.');
@@ -21,7 +21,7 @@ export function loadDeployment(env=process.env,{hosted=false}={}){
  if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT.');
  const allowSignup=env.JUSTUS_ALLOW_SIGNUP==='true';
  if(allowSignup)throw Error('Public self-registration is disabled in Security Edition. Approve owners in the database.');
- return {hosted:true,origins:new Set([origin]),host:'0.0.0.0',port,origin,publicConfig:{url,key,allowSignup,instagramUrl:instagram(env.JUSTUS_INSTAGRAM_URL),minPasswordLength:12},supportEmail,minPasswordLength:12,credentialsValid};
+ return {hosted:true,origins:new Set([origin]),host:'0.0.0.0',port,origin,publicConfig:{url,key,allowSignup,instagramUrl:instagram(env.JUSTUS_INSTAGRAM_URL),minPasswordLength:4},supportEmail,minPasswordLength:4,credentialsValid};
 }
 export function originAllowed(request,origins,requirePostOrigin=false){
  const origin=request.headers.get('origin');

@@ -1,0 +1,69 @@
+JUST US 15.0 — REMEDIATION STATUS
+================================
+Audit finding       Change shipped / remaining work
+JU-01 Secret        No server secret in ZIP; operator must rotate exposed key,
+                    inspect logs and git history, and revoke old credential.
+JU-02 Admission     SQL owner approval, trial limit, restricted OTP issuance
+                    and verification, hosted self-registration disabled.
+                    Operator must disable provider signup & test direct API.
+JU-03 Login DoS     Per-source and source+identity budgets; bounded concurrency.
+                    Proxy trust, distributed traffic/WAF remain operational.
+JU-04 Sessions      Three per account, 150 total; idle/absolute expiry.
+                    Local instance sessions; restarts sign users out.
+JU-05 Encryption    NOT IMPLEMENTED: stored chat/media remain server-readable.
+                    Partner-held E2EE + recovery requires a separate audited
+                    design and migration, including attachments and devices.
+JU-06 Admin MFA     TOTP challenge, AAL2 checks at bridge and SQL, explicit
+                    operator-approved verified factor. Enrollment setup
+                    token. Provider-side factor management still needs review.
+JU-07 Credentials   New permanent passwords 12+ characters, 72-byte max;
+                    random 244-bit one-time invite, expired legacy invites,
+                    fresh proof/current password required for password updates.
+                    Prior permanent passwords still work until changed.
+                    Provider password policy, OTP and revocation need testing.
+JU-08 Resources     Bounded source/RPC/session queues, slower sync polling,
+                    DB per-account successful-operation budgets, daily room
+                    message cap. DB failed transactions roll back counters.
+                    No multi-instance or distributed DoS guarantee. Monitoring,
+                    incremental sync, storage quotas and load tests remain.
+JU-09 Operator      Retired older mutation endpoint; MFA-protected audited
+                    actions, report review attribution.
+JU-10 Retention     Maintenance function + optional Cron job, operator-only
+                    closed-space content purge. Full retention policy, export,
+                    account deletion, backup cleanup and contact still needed.
+JU-11 Dependencies  Removed third-party browser JS; local OTP bridge and
+                    restrictive hosted script CSP. Review updates/provider
+                    APIs and actual hosted CSP.
+JU-12 Media/calls   Signature and signaling validation; bounded existing
+                    media limits. Not full image/audio decoding or metadata
+                    stripping; direct peer address/capture and TURN privacy
+                    remain. Test camera/mic and revocation on real devices.
+JU-13 Errors        Generic customer-safe RPC failures, not raw SQL errors.
+JU-14 DB access     Revoked direct messages SELECT and outdated endpoints;
+                    version/privilege startup check + read-only SQL check.
+                    Real RLS/function grants and old objects need verification.
+
+TEST SCOPE
+Node automated local mocked HTTP, unit and source regression checks; no live
+Supabase, email, Render, peer-to-peer mobile calling or real database exercise.
+See TEST-RESULTS.txt for actual automated output. A passing test suite is NOT
+a penetration-test certificate, complete security proof, or zero-bug promise.
+
+Before user-facing release, test the following in a separate staging instance:
+- Paired owner A & partner A, owner B & partner B. Verify no cross-space
+  access, deletion or modification through any direct RPC/table API.
+- Inactive/suspended/expired/closed rooms, no unauthenticated access.
+- Unapproved verified identity denied first-run/trial; approved OTP and partner
+  invite work; reused/expired invites fail; password recovery works.
+- AAL1 operator denied every administrative API; verified and manually
+  approved TOTP operator allowed; unexpected factors reviewed/revoked.
+- Logout, browser refresh, multiple devices, origin/cookie/replay behavior,
+  rate caps, session expiration and service restart.
+- Chat/reactions/photos/voice notes, calls across real devices and networks,
+  habit/tracker, alerts, notes toggle, dashboard and feedback.
+- Cron maintenance, authorized closed-space purge using disposable content,
+  backup/restore and privacy request procedures.
+- Hosting secret hygiene, provider auth settings, CSP, resource monitoring,
+  uploads, rate limits, costs and latency with modest authorized traffic.
+
+Do not enable public signup or market this as end-to-end encrypted.

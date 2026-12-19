@@ -7,14 +7,14 @@ import {makeSessionBridge} from './session.mjs';
 import {clientSource} from './limits.mjs';
 import {loadDeployment} from './deployment.mjs';
 const base=fileURLToPath(new URL('../public/',import.meta.url));
-const allowed=new Map([['/','index.html'],['/admin','index.html'],['/privacy','privacy.html'],...['index.html','app.js','password-policy.js','config.js','beta.css','chat11.js','chat11.css','aurora.css','just-us-logo.webp','orange-pixel.webp','icon.svg','study.html','reader.html','privacy.html'].map(x=>['/'+x,x])]);
+const allowed=new Map([['/','index.html'],['/admin','index.html'],['/buyer','index.html'],['/privacy','privacy.html'],...['index.html','app.js','password-policy.js','config.js','beta.css','chat11.js','chat11.css','aurora.css','just-us-logo.webp','orange-pixel.webp','icon.svg','study.html','reader.html','privacy.html'].map(x=>['/'+x,x])]);
 // Only the included study resources are served; never expose the project directory.
 for(const chapter of ['ray-optics','integrals']){
  allowed.set('/library/'+chapter+'.pdf','library/'+chapter+'.pdf');
  for(let i=1;i<=17;i++){const f='library/'+chapter+'-'+String(i).padStart(2,'0')+'.png';allowed.set('/'+f,f)}
 }
 const mime={pdf:'application/pdf',png:'image/png',webp:'image/webp',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml'};
-const apiPaths=new Set(['/api/chat-auth','/api/session','/api/session/logout','/api/session/password','/api/session/mfa','/api/rpc']);
+const apiPaths=new Set(['/api/chat-auth','/api/session','/api/session/logout','/api/session/password','/api/session/mfa','/api/accounts','/api/rpc']);
 const inlineScriptHashes=async()=>{
  const hashes=new Set();
  for(const file of ['index.html','privacy.html','study.html','reader.html']){
@@ -29,8 +29,9 @@ export async function createJustUsServer({env=process.env,hosted=false,fetcher=f
   const key=env.JUSTUS_SERVER_SECRET||env.SUPABASE_SERVICE_ROLE_KEY;
   const headers={apikey:key,'Content-Type':'application/json'};
   if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
-  const check=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju15_security_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
-  if(!check.ok||await check.json()!==true)throw Error('Install and verify database/17-security-hardening.sql before hosted startup.');
+  const check=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju16_accounts_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
+  if(!check.ok||await check.json()!==true)throw Error('Install and verify database/20-permanent-accounts.sql before hosted startup.');
+  if((env.JUSTUS_PASSWORD_PEPPER||'').length<32)throw Error('Configure the stable JUSTUS_PASSWORD_PEPPER environment secret before hosted startup.');
  }
  const {origins,minPasswordLength}=settings;
  const login=makeSessionBridge({env,fetcher,origins,hosted,minPasswordLength,login:makeAuthHandler({env,fetcher,origins,hosted,minPasswordLength})});

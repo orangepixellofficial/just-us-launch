@@ -1,0 +1,28 @@
+JUST US 16.0 — VALIDATION
+Node.js 24.24.0, local development environment
+
+npm test: 77 passed, 0 failed.
+- Existing chat, calls, media, habits, activity, feedback, session,
+  security, admin grant and visual-theme regression tests.
+- Permanent partner creation uses authenticated buyer/operator preflight,
+  validates a chosen username, display name, matching 4+ password and
+  partner permission before provisioning Auth and attaching the identity.
+- Old temporary activation endpoint is rejected.
+- Short-password authentication transforms credentials with a stable
+  server-only pepper, while legacy logins pass through.
+- Bad password, bad username, origin, session and user-ID checks.
+- Admin buyer creation requires approved operator checks; new buyer email
+  is unconfirmed and has to be verified through existing OTP.
+- SQL static tests check permissions, revocation, database boundaries,
+  account removal/restore and audit structure. These are NOT a live
+  PostgreSQL migration execution.
+- HTTP tests use mocked Supabase responses to verify hosted routes,
+  security headers, runtime config and startup gate.
+
+Limitations: Live Supabase access was not available. The installed
+Chromium launcher lacks its browser binary, so interactive browser/mobile
+testing could not be completed in this environment. Run the end-to-end
+staging checklist in START-HERE.txt before using this release with real
+customers. Actual email delivery, password settings, cells of admin
+data, migration execution, media and calls must be confirmed on your
+hosted service. No existing production data or hosting was modified.

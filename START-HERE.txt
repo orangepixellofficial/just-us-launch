@@ -1,0 +1,118 @@
+JUST US 16.0 — PERMANENT ACCOUNTS
+Orange Pixel | Upgrade from 15.0 Security Edition
+================================================
+IMPORTANT: This ZIP is the full replacement project. It is NOT deployed
+yet. Do not delete your Supabase project or old message/account tables.
+
+WHAT CHANGED
+- Buyer verifies their existing email and chooses their own permanent chat
+  username/password, then creates their partner's username, display name
+  and permanent password. No temporary password or partner activation.
+- Partner logs in normally immediately after setup. No partner email.
+- Buyer dashboard: /buyer. Chat: /. Operator console: /admin.
+- Chat passwords: 4+ characters, up to 72 UTF-8 bytes. Longer is safer.
+  A stable server-only pepper transforms 4–11 character passwords into
+  strong Auth credentials; Supabase still stores a password hash.
+- Admin: Accounts > Add buyer, grant trial/Basic/Premium, manage account,
+  add a partner to an active unpaired buyer, remove/restore buyer or
+  partner. Removal disables access; it does not delete private records.
+- Payments are still NOT integrated. Basic/Premium access is manually
+  granted by the operator. Signup stays approval-only during the beta.
+
+STEP 1 — BACKUP
+Retain your previous project, GitHub copy and a database backup. Do not
+replace your private Render environment or SMTP configuration. If an old
+Supabase secret key was exposed, rotate it and revoke the exposed key.
+Use a staging database first if possible.
+
+STEP 2 — SUPABASE DATABASE
+If 15.0 was already working:
+  Supabase dashboard > SQL Editor > New query.
+  Open database/20-permanent-accounts.sql from this ZIP.
+  Copy its ENTIRE contents and Run.
+  Then open database/21-verify-permanent-accounts.sql and Run.
+  Expected: ready = true; unsafe permission columns = false;
+  old_pending_codes = 0. Permanent login counts should be preserved.
+  Do not rerun previous migrations after 20. Old pending invitations
+  are intentionally deleted; already activated customers are untouched.
+
+If starting with a fresh database:
+  archive/base-purchase-workflow.sql
+  archive/manual-demo.sql
+  database/07-free-trial.sql
+  database/11-password-fix.sql
+  database/12-full-trial-chat.sql
+  database/14-admin-controls.sql
+  database/15-activity-feedback.sql
+  database/17-security-hardening.sql
+  database/18-scheduled-maintenance.sql (enable Supabase Cron first)
+  database/20-permanent-accounts.sql
+  database/21-verify-permanent-accounts.sql
+For fresh admin authenticator setup, follow section 6 in
+archive/previous-guides/SECURITY15-START-HERE.txt.
+
+STEP 3 — ADD ONE NEW PRIVATE ENVIRONMENT VARIABLE
+Keep the existing Render variables and Gmail/Supabase SMTP setup intact.
+In Windows VS Code terminal, generate the new server-only secret:
+
+  node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+
+In Render > your existing web service > Environment:
+  Key:   JUSTUS_PASSWORD_PEPPER
+  Value: paste the generated 64-character output.
+
+Add the same variable to local .env if running locally. Never put it
+in public/config.js, GitHub, screenshots, chat or other public places.
+KEEP THIS VALUE UNCHANGED across deploys and store a secure backup.
+If it is lost or changed, existing 4–11-character passwords created by
+16.0 will stop working until the affected accounts reset their passwords.
+Do not reduce Supabase's Auth password minimum: keep it at 12. The new
+server makes 4+ chat passwords compatible with that policy.
+Admin passwords must remain strong; the operator MFA is unchanged.
+
+STEP 4 — GITHUB + RENDER
+Extract the ZIP. Open the INNER folder containing package.json.
+Replace the existing project files in your GitHub repository with the
+contents of this folder, INCLUDING database, public, server and tests.
+Do not upload the ZIP itself in place of the source, or upload .env,
+private keys or backups. Keep your existing repo and service.
+Render build command: npm install
+Render start command: npm start
+Health path: /healthz
+Redeploy after completing Steps 2 and 3. The server refuses hosted
+startup unless migration 20 has been applied and the pepper is present.
+This is a Node web service, not an ordinary GitHub Pages static site.
+For local development: copy .env.example to .env, add your secrets and
+run npm run dev, then open http://127.0.0.1:5173.
+
+STEP 5 — ADD AND TEST A CUSTOMER
+1. Open your existing site + /admin; sign in and verify authenticator.
+2. Accounts > Add buyer.
+3. Enter a real adult customer's email, plan and duration (trial 10 days
+   or Basic/Premium 30 days), plus a reason. Save.
+4. Customer opens your site + /buyer and verifies their OWN email via the
+   existing SMTP OTP. It is not a temporary partner login code.
+5. Choose a display name, accept the terms, create personal username and
+   password. The approved trial or plan starts on completed owner setup.
+6. Set the partner's display name, username and password with their
+   permission, confirm password and click Create permanent partner account.
+7. Both log in directly with the chosen permanent credentials using /.
+   Buyer can see account readiness at /buyer. Partner can change their own
+   password from View plan > Change my password after recent sign-in.
+8. Existing activated users should use their old login unchanged.
+9. Test the expiry/renewal and remove/restore controls. Removing a person
+   disables their login and pauses shared chat; restore requires the same
+   original identities, open room and valid plan. It does not hand the
+   old chat to a replacement user or permanently erase data.
+
+STEP 6 — BEFORE CUSTOMER LAUNCH
+npm test (Node 22+). See TEST-RESULTS.txt.
+The actual hosted site, live SQL migration, SMTP, Auth provider settings,
+mobile calls and cross-room isolation still require staging tests.
+Check the full workflow with two different test couples. Confirm only
+approved MFA operators can add/remove users, users cannot see other
+rooms, old activation endpoint is blocked, new 4-character passwords
+work after restart, and renewal preserves the same accounts/messages.
+Keep Supabase public signup disabled and provider rate limits enabled.
+No online checkout or E2E encryption has been added. Review privacy,
+retention, consent and security before opening the public beta.

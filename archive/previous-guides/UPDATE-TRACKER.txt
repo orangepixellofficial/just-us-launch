@@ -1,0 +1,12 @@
+JUST US 12.5 — TOGETHER TRACKER
+Recommended upgrade from 12.4: copy only public/app.js, public/chat11.js,
+and public/beta.css into the matching public folder of your working project.
+Keep .env and server files unchanged. Hard-refresh both browsers (Ctrl+F5).
+No SQL or new account required. For a fresh folder, configure the private
+.env and run npm run dev as before. Never distribute your server secret.
+Open Together, choose the actual date using the calendar, enter a shared
+goal (optional), and Save for both. On the second account open Together or
+press Refresh to see the saved date and goal. Counters update at UTC midnight.
+The database protections and all 12.4 authentication code are unchanged.
+40 automated tests passed, including leap days, invalid dates and month ends.
+Live two-account saving still requires your verification.

@@ -1,0 +1,169 @@
+JUST US 15.0 — SECURITY EDITION
+Orange Pixel | Invitation-only 10-day full-feature beta | Node 22+
+================================================================
+This is a security upgrade to 14.0. It preserves the existing yellow
+design, chat, calls, media, reactions, habits, together counter, reviews
+and operator dashboard. No payment service or paid hosting is required.
+This is NOT a certified secure release or end-to-end encrypted chat.
+Do not open registrations to the public until staging acceptance passes.
+
+1. BACK UP AND ROTATE THE EXPOSED KEY (MANDATORY)
+   Keep your current working folder and database backup. Prefer a separate
+   staging Supabase project with synthetic accounts. Preserve live records.
+   Supabase Dashboard > Project settings > API Keys:
+   Create a new secret key, update your local/Render environment, then
+   revoke the previously exposed secret. Review Auth/database activity.
+   If you still use legacy service_role JWT keys, follow Supabase's
+   rotation guidance instead. Never paste secrets in chat, GitHub, images,
+   public/config.js, or the browser.
+   https://supabase.com/docs/guides/getting-started/api-keys
+
+2. DATABASE — EXISTING WORKING PROJECT
+   In the Supabase SQL Editor, run the COMPLETE file:
+      database/17-security-hardening.sql
+   Run database/19-security-verification.sql next.
+      migration_ready = true; all six privilege columns = false.
+   Review approved owner and approved admin-factor counts.
+   Do not rerun earlier migrations after 17. Do not run archived SQL.
+   If you have a fresh staging project, first run archive/base-purchase-workflow.sql,
+   archive/manual-demo.sql, database/07-free-trial.sql,
+   database/11-password-fix.sql, database/12-full-trial-chat.sql,
+   database/14-admin-controls.sql, database/15-activity-feedback.sql in order;
+   then 17. See archived guides ONLY for historical context.
+   17 is transactional; no automatic chat/account deletion. Legacy pending
+   partner codes expire on first install; generate a fresh invitation.
+   Existing owners and active pairs are backfilled.
+
+   Enable Supabase Cron (pg_cron), then run database/18-scheduled-maintenance.sql.
+   Confirm its job executes. It clears obsolete signaling/presence/rate rows,
+   not chat history. If Cron is unavailable, the cleanup is not automatic.
+   SQL execution was not tested against a live PostgreSQL/Supabase project.
+
+3. AUTH SETTINGS (MANDATORY)
+   Supabase Auth: disable public new-user signup and anonymous sign-ins.
+   Require email confirmation, set minimum new password length to 12,
+   enable secure password changes and TOTP enroll/verify. Review Auth rate
+   limits, logins and exact production redirect URLs. Provider settings can
+   affect the recovery flow — test all paths before opening access.
+   Configure the Magic Link email template to use {{ .Token }} as the code
+   (and the Confirm Signup template if applicable), instead of login links.
+   https://supabase.com/docs/guides/auth/auth-email-passwordless
+   Use real custom SMTP for delivery to external test users where required.
+   No payment integration is required. Provider SMTP costs/limits vary.
+   Do not turn off confirmation to get around delivery limitations.
+
+4. APPROVE AN OWNER BEFORE THEY BEGIN
+   Existing users are retained. For a new approved adult beta owner,
+   create their Auth account using the project dashboard, a unique random
+   initial password (not shared with the owner), and do NOT claim their
+   email is confirmed unless it has been verified. Then run this query,
+   replacing the example email with the approved owner's exact address:
+
+   insert into public.ju15_approved_owners(user_id)
+   select id from auth.users
+   where lower(email)=lower('approved@example.com')
+     and lower(email) not like '%@accounts.justus.invalid'
+   on conflict do nothing;
+
+   Owner: landing > Start free trial > verify email code > consent >
+   choose their username and a 12+ character password.
+   Ordinary login remains username/password. Existing shorter passwords
+   remain compatible, but change them to strong unique ones.
+   Owner creates partner username; the server generates a one-time code.
+   Share it privately with the intended partner; they use First-time
+   partner setup and set their OWN permanent password. Old user-chosen
+   temporary passwords cannot be reused. No partner email is required.
+
+5. LOCAL CONFIGURATION (WINDOWS VS CODE)
+   Extract ZIP, then open the INNER folder that contains package.json.
+   Copy .env.example to .env locally. Confirm your project URL and
+   publishable key; paste only your NEW secret key into JUSTUS_SERVER_SECRET.
+   Do not upload .env. Run:
+      npm run dev
+   Open http://127.0.0.1:5173
+   Use Node 22 or newer; use npm test for the local test suite.
+
+6. ADMIN — FIRST TIME AUTHENTICATOR ENROLLMENT
+   /admin is separate from the public login. Email/password alone is not
+   sufficient for operator APIs. First change the admin account to a
+   strong unique password and protect your Supabase project account.
+   If no admin Auth account is registered, create one in Auth and verify its
+   identity, then approve its user_id in public.ju9_manual_admins using SQL.
+   To enable enrollment only while you enroll, generate a random token:
+      node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+   Set JUSTUS_ADMIN_ENROLL_TOKEN in .env (local) or Render environment.
+   Restart; visit /admin and sign in. Enter the private setup token.
+   Add the displayed setup key to your authenticator with time-based
+   six-digit codes, then enter a current code in Just Us.
+   Keep both the enrollment token and authenticator secret PRIVATE.
+
+   Next, from the SQL editor, inspect verified factors that belong to
+   existing admin users:
+   select f.id,f.user_id,f.status,f.factor_type,u.email
+   from auth.mfa_factors f
+   join auth.users u on u.id=f.user_id
+   join public.ju9_manual_admins a on a.user_id=f.user_id;
+
+   Confirm the factor belongs to YOUR operator and is the expected
+   verified TOTP factor. Review unexpected factors before proceeding.
+   Replace the placeholder UUID and run:
+   insert into public.ju15_approved_admin_factors(user_id,factor_id)
+   select f.user_id,f.id from auth.mfa_factors f
+   join public.ju9_manual_admins a on a.user_id=f.user_id
+   where f.id='REPLACE_WITH_VERIFIED_FACTOR_UUID'::uuid
+     and f.status='verified' and f.factor_type='totp'
+   on conflict(user_id) do update
+   set factor_id=excluded.factor_id,approved_at=now();
+
+   Remove JUSTUS_ADMIN_ENROLL_TOKEN, then restart/redeploy. Operator signs
+   in again, verifies the authenticator, and checks dashboard access.
+   Restrict and review extra enrolled factors at the Auth provider; the DB
+   requires AAL2 plus an explicitly approved verified factor, not proof
+   in the JWT of the specific factor used. AAL2 tokens and provider-side
+   factor/recovery controls must be verified during staging.
+   No admin bypass by ordinary account or URL hiding.
+
+7. GITHUB + RENDER (AFTER STAGING PASSES)
+   Upload the CONTENTS of this project folder (not the ZIP), including
+   package.json, public, server, tests, database and gitignore.
+   Do NOT upload .env, keys, node_modules or database backups. Prefer a
+   private source repo. Do not upload old release versions with secrets.
+   Render: create Web Service from your repo. Choose a free instance if
+   available. Build command: npm install
+   Start command: npm start
+   Health check path: /healthz
+   No static-site hosting: the security layer requires the Node server.
+   Set these only in Render Environment:
+      JUSTUS_LOCAL_ENABLED=true
+      JUSTUS_ALLOW_SIGNUP=false
+      SUPABASE_URL=<your project URL>
+      SUPABASE_PUBLISHABLE_KEY=<publishable key>
+      JUSTUS_SERVER_SECRET=<new secret key>
+      JUSTUS_PUBLIC_ORIGIN=<exact HTTPS Render site origin>
+      JUSTUS_SUPPORT_EMAIL=<public business support email when ready>
+   Render provides PORT automatically; RENDER_EXTERNAL_URL is the fallback.
+   Default JUSTUS_TRUST_PROXY=false. On a proxy, users may share a source
+   bucket; enable true ONLY after verifying the last forwarded address is
+   set by your trusted proxy and cannot be spoofed. Keep provider/WAF
+   limits enabled. Free service sleep/restarts can require sign-in again.
+   Add the actual domain in Auth configuration only after HTTPS is working.
+
+8. TEST BEFORE PUBLISHING
+   Read SECURITY-CHANGES.txt. Use two paired rooms and separate operator
+   accounts in staging. Test every ordinary feature, cross-room isolation,
+   expired/closed accounts, denied admin access without TOTP, allowed
+   admin access with TOTP, recovery, OTP delivery, session restart,
+   malformed media, mobile calls, and the scheduled cleanup job.
+   Confirm access restrictions at the direct Supabase API as well as UI.
+   Verify old server key is revoked and no secrets are in git history.
+   Set monitoring/maintenance, backup and privacy request arrangements.
+   Do not advertise end-to-end encryption in this release.
+
+9. RETENTION
+   No automatic deletion of user messages was added. After authorized
+   retention review, a database operator may explicitly purge content from
+   a specific CLOSED space (ju15_purge_closed). This is irreversible for
+   active database content; it does not remove backups or account records.
+   Do NOT call it until consent, retention policy and backup handling have
+   been checked. Full deletion/export and public privacy contact remain
+   necessary before wider launch.

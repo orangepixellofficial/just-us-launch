@@ -1,0 +1,50 @@
+JUST US 16.0 — ACCOUNT WORKFLOW SECURITY NOTES
+
+The old temporary invite/create/activate RPCs are revoked by migration
+20, and unused reservations are deleted. Existing activated accounts
+are not deleted or re-passworded. Partner Auth identities use internal,
+non-mailbox identifiers generated only on the backend. The identifiers
+are not presented as passwords or user-facing codes.
+
+The customer-facing password minimum is now 4 characters. This is an
+explicit product decision and materially weaker than a long password.
+To maintain the provider's existing 12-character policy, the server
+transforms newly set passwords shorter than 12 using HMAC-SHA256 with
+a stable private pepper and the account's internal email identifier.
+The output is then hashed by Supabase Auth. Existing passwords remain
+compatible via a raw-first login attempt, with a transformed retry only
+for valid short input on a credential rejection. Neither raw passwords
+nor pepper are stored in the app database or returned to the UI.
+Do not lose or rotate the pepper without planning credential resets.
+
+The existing source/identity budget remains. SQL adds a durable shared
+per-account limit of 12 attempts per five-minute window across username
+and email routes; unknown users do not create rate rows. Keep upstream
+Auth limits and the previous database security restrictions enabled.
+This does not make a 4-character password inherently safe.
+
+Buyer-attested permission for new partner accounts is separately
+recorded; no independent partner consent is fabricated. Creation is
+scoped to the buyer's active unpaired space or a verified approved
+operator, with database checks on the newly created Auth metadata and
+a room lock to prevent concurrent duplicate partner attachments.
+A partner can change their own permanent password after recent login.
+A known initial password should be shared securely with that partner only.
+
+Admin add buyer, add partner and remove/restore operations check approved
+MFA through the database and audit changes. Removal is reversible account
+deactivation (not hard deletion). It denies normal chat access even with
+an old session and retains original membership/records for restoration.
+A removed partner cannot be replaced with someone else in the same room.
+Existing suspension/renewal/grant actions are still available.
+
+The backend attempts cleanup of an unlinked Auth identity only on a
+definite SQL rejection. Network failures after Auth creation may leave
+an unlinked identity requiring operator review; do not delete an Auth
+user with attached membership without appropriate retention review.
+
+The current buyer email and personal chat username share the same
+underlying owner Auth identity; /buyer separates management from chat
+presentation, not authentication identities. The operator uses separate
+credentials and MFA. Public registration remains disabled. Manual grants
+are not a payment system. There is no end-to-end encryption in this build.

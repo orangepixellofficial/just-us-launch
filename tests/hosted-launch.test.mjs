@@ -8,18 +8,18 @@ import {loadDeployment} from '../server/deployment.mjs';
 import {createJustUsServer} from '../server/local.mjs';
 import {makeAuthHandler} from '../server/auth.mjs';
 const origin='https://justus-beta.example.com';
-const env={JUSTUS_LOCAL_ENABLED:'true',JUSTUS_PUBLIC_ORIGIN:origin,SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_mock',JUSTUS_SERVER_SECRET:'sb_secret_mock',PORT:'10000'};
+const env={JUSTUS_LOCAL_ENABLED:'true',JUSTUS_PUBLIC_ORIGIN:origin,SUPABASE_URL:'https://example.supabase.co',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_mock',JUSTUS_SERVER_SECRET:'sb_secret_mock',JUSTUS_PASSWORD_PEPPER:'c'.repeat(64),PORT:'10000'};
 const jwt=(role)=>'e30.'+Buffer.from(JSON.stringify({role})).toString('base64url')+'.sig';
 const token='e30.'+Buffer.from(JSON.stringify({sub:'test-user',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.sig';
 test('hosted deployment accepts only explicit HTTPS origin and valid public and private credential types',()=>{
  const s=loadDeployment(env,{hosted:true});
  assert.equal(s.origin,origin);assert.equal(s.host,'0.0.0.0');assert.equal(s.port,10000);
- assert.equal(s.publicConfig.allowSignup,false);assert.equal(s.minPasswordLength,12);
+ assert.equal(s.publicConfig.allowSignup,false);assert.equal(s.minPasswordLength,4);
  assert.ok(!JSON.stringify(s.publicConfig).includes(env.JUSTUS_SERVER_SECRET));
  for(const change of [{JUSTUS_PUBLIC_ORIGIN:'http://example.com'},{JUSTUS_PUBLIC_ORIGIN:origin+'/path'},{SUPABASE_PUBLISHABLE_KEY:'sb_secret_mock'},{SUPABASE_PUBLISHABLE_KEY:jwt('service_role')},{JUSTUS_SERVER_SECRET:'sb_publishable_mock'},{SUPABASE_URL:'https://example.supabase.co.evil.test'},{PORT:'NaN'},{JUSTUS_LOCAL_ENABLED:'false'}])assert.throws(()=>loadDeployment({...env,...change},{hosted:true}));
  assert.equal(loadDeployment({...env,JUSTUS_PUBLIC_ORIGIN:'',RENDER_EXTERNAL_URL:origin},{hosted:true}).origin,origin);
  assert.equal(loadDeployment({...env,SUPABASE_PUBLISHABLE_KEY:jwt('anon'),JUSTUS_SERVER_SECRET:jwt('service_role')},{hosted:true}).publicConfig.key,jwt('anon'));
- assert.equal(loadDeployment(env).minPasswordLength,12);assert.equal(loadDeployment(env).host,'127.0.0.1');
+ assert.equal(loadDeployment(env).minPasswordLength,4);assert.equal(loadDeployment(env).host,'127.0.0.1');
 });
 test('public signup is disabled even if SMTP and support are configured',()=>{
  for(const extra of [{},{JUSTUS_SUPPORT_EMAIL:'support@example.com'},{JUSTUS_SMTP_READY:'true'},{JUSTUS_SMTP_READY:'true',JUSTUS_SUPPORT_EMAIL:'<script>bad</script>'}])assert.throws(()=>loadDeployment({...env,JUSTUS_ALLOW_SIGNUP:'true',...extra},{hosted:true}));
@@ -28,8 +28,9 @@ test('public signup is disabled even if SMTP and support are configured',()=>{
 async function start(t,opts={}){
  const calls=[];
  const fetcher=async(url,options)=>{
-  if(url.endsWith('ju15_security_ready'))return Response.json(true);
+  if(url.endsWith('ju16_accounts_ready'))return Response.json(true);
   calls.push({url,headers:options.headers});
+  if(url.endsWith('ju15_admin_identity'))return Response.json(false);
   if(url.endsWith('ju10_login_target'))return Response.json('owner@example.com');
   if(url.includes('grant_type=password'))return Response.json({access_token:token,refresh_token:'mock-refresh'});
   if(url.endsWith('/auth/v1/user')&&options.method==='GET')return Response.json({id:'test-user',email:'owner@example.com'});
@@ -60,10 +61,11 @@ test('hosted HTTP serves public routes, restrictive headers and safe runtime con
   const hash=createHash('sha256').update(m[1]).digest('base64');assert.ok(r.headers['content-security-policy'].includes("'sha256-"+hash+"'"));
  }
  const config=await request('/config.js');
- assert.equal(config.status,200);assert.match(config.body,/"allowSignup":false/);assert.match(config.body,/"minPasswordLength":12/);assert.ok(!config.body.includes('sb_secret_mock'));
+ assert.equal(config.status,200);assert.match(config.body,/"allowSignup":false/);assert.match(config.body,/"minPasswordLength":4/);assert.ok(!config.body.includes('sb_secret_mock'));
  assert.equal((await request('/privacy.html')).status,200);
  assert.equal((await request('/study.html')).status,200);
  assert.equal((await request('/admin')).status,200);
+ assert.equal((await request('/buyer')).status,200);
 });
 test('hosted mutations require exact browser origin and use secure host-only opaque cookies',async t=>{
  const {request,calls}=await start(t);
@@ -81,15 +83,16 @@ test('hosted mutations require exact browser origin and use secure host-only opa
  assert.equal(rpc.status,200);
  assert.equal(calls.find(x=>x.url.endsWith('ju11_sync')).headers.apikey,env.SUPABASE_PUBLISHABLE_KEY);
  const short=await request('/api/session/password',{method:'POST',headers:{Origin:origin,Cookie:cookie},body:{userId:'test-user',password:'123456',currentPassword:'old-password'}});
- assert.equal(short.status,400);
+ assert.equal(short.status,200);
+ assert.equal((await request('/api/session/password',{method:'POST',headers:{Origin:origin,Cookie:cookie},body:{userId:'test-user',password:'123',currentPassword:'old-password'}})).status,400);
  assert.equal((await request('/api/session/password',{method:'POST',headers:{Origin:origin,Cookie:cookie},body:{userId:'test-user',password:'unique password 1',currentPassword:'old-password'}})).status,200);
  const dup=await request('/api/session',{headers:{Cookie:cookie+'; '+cookie}});assert.deepEqual(JSON.parse(dup.body),{user:null});
 });
-test('new hosted partner passwords require twelve characters, while existing logins are unchanged',async()=>{
+test('old hosted activation endpoint is retired',async()=>{
  let calls=0;
  const h=makeAuthHandler({env,hosted:true,origins:new Set([origin]),minPasswordLength:12,fetcher:async()=>{calls++;return Response.json(null)}});
  const r=await h(new Request(origin+'/api/chat-auth',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action:'activate',username:'partner',temp:'abcdef',password:'123456',display:'Partner',adult:true,terms:true,privacy:true})}));
- assert.equal(r.status,400);assert.match((await r.json()).error,/12 characters/);assert.equal(calls,0);
+ assert.equal(r.status,400);assert.match((await r.json()).error,/buyer/);assert.equal(calls,0);
 });
 test('configured public support email appears in policy without exposing environment settings',async t=>{
  const {request}=await start(t,{JUSTUS_SUPPORT_EMAIL:'support@example.com'});

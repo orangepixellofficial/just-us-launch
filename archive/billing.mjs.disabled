@@ -1,0 +1,154 @@
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+const PLANS = Object.freeze({basic:9900,premium:19900});
+const orderPattern=/^order_[A-Za-z0-9]+$/;
+const paymentPattern=/^pay_[A-Za-z0-9]+$/;
+const uuidPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
+class ClientError extends Error { constructor(message,status=400){super(message);this.status=status} }
+export function signed(secret,input,signature){
+  if(typeof signature!=='string'||!/^[a-f0-9]{64}$/i.test(signature)||!secret)return false;
+  const expected=createHmac('sha256',secret).update(input).digest();
+  return timingSafeEqual(expected,Buffer.from(signature,'hex'));
+}
+function reply(json,status=200){return Response.json(json,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}})}
+async function raw(request,limit=128*1024) {
+  if(!request.body)throw new ClientError('Missing request body');
+  const reader=request.body.getReader();const chunks=[];let total=0;
+  try{
+    for(;;){const {value,done}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit){await reader.cancel();throw new ClientError('Request too large',413)}chunks.push(Buffer.from(value))}
+  } finally {reader.releaseLock()}
+  return Buffer.concat(chunks,total);
+}
+function decode(buffer){try{const data=JSON.parse(buffer.toString('utf8'));if(!data||typeof data!=='object'||Array.isArray(data))throw Error();return data}catch{throw new ClientError('Invalid JSON')}}
+function requireConfig(env){
+  // Enforced test-only: live keys are rejected even if the UI is changed.
+  if(env.TEST_CHECKOUT_ENABLED!=='true'||!/^rzp_test_[A-Za-z0-9]+$/.test(env.RAZORPAY_KEY_ID||'')||!env.RAZORPAY_KEY_SECRET||!env.RAZORPAY_WEBHOOK_SECRET||!env.SUPABASE_URL||!env.SUPABASE_SERVICE_ROLE_KEY||!env.SUPABASE_PUBLISHABLE_KEY)throw new ClientError('Test checkout is not configured. No money was collected.',503);
+  let url;try{url=new URL(env.SUPABASE_URL)}catch{throw new ClientError('Invalid server configuration',503)}
+  if(url.protocol!=='https:'||!url.hostname.endsWith('.supabase.co')||url.pathname!=='/'||url.username||url.password||url.search||url.hash)throw new ClientError('Invalid server configuration',503);
+  return url.origin;
+}
+export function makeHandlers({env=process.env,fetcher=fetch}={}){
+  async function upstream(url,options){
+    let response;try{response=await fetcher(url,{...options,signal:AbortSignal.timeout(8000)})}catch{throw new ClientError('Service temporarily unavailable. Check your payment status before retrying.',503)}
+    let result;try{result=await response.json()}catch{throw new ClientError('Service temporarily unavailable.',503)}
+    return {response,result};
+  }
+  async function rpc(base,name,args){
+    const {response,result}=await upstream(base+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:env.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+env.SUPABASE_SERVICE_ROLE_KEY,'Content-Type':'application/json'},body:JSON.stringify(args)});
+    if(!response.ok){
+      const safeMessages=['Account setup required','Only the space owner can purchase','Billing review required','Plan already active; renew in the last 7 days','Renew the same plan or wait until it expires','Resolve the existing checkout before changing plans','Unknown order','Order reservation unavailable','Order not open','Payment amount/currency mismatch','Different payment already credited; review required'];
+      if(safeMessages.includes(result?.message))throw new ClientError(result.message,409);
+      throw new ClientError('Database could not confirm this operation. Check status before retrying.',503);
+    }
+    return result;
+  }
+  async function authenticate(base,request){
+    const header=request.headers.get('authorization')||'';
+    if(!/^Bearer \S+$/.test(header))throw new ClientError('Sign in first',401);
+    const {response,result}=await upstream(base+'/auth/v1/user',{method:'GET',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,Authorization:header}});
+    if(!response.ok||!uuidPattern.test(result?.id||'')||!result.email_confirmed_at)throw new ClientError('Confirm your email and sign in again',401);
+    return result.id;
+  }
+  async function gateway(path,method='GET',data){
+    const {response,result}=await upstream('https://api.razorpay.com/v1'+path,{method,headers:{Authorization:'Basic '+Buffer.from(env.RAZORPAY_KEY_ID+':'+env.RAZORPAY_KEY_SECRET).toString('base64'),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})});
+    if(!response.ok)throw new ClientError('Gateway could not confirm the operation. Check status before retrying.',503);
+    return result;
+  }
+  async function getPayment(id){
+    if(!paymentPattern.test(id||''))throw new ClientError('Invalid payment reference');
+    const payment=await gateway('/payments/'+id);
+    if(payment?.id!==id||!orderPattern.test(payment.order_id||''))throw new ClientError('Payment reference mismatch',409);
+    return payment;
+  }
+  function matches(order,payment){
+    return !!order&&payment.order_id===order.provider_order&&payment.amount===order.amount&&payment.currency===order.currency&&order.currency==='INR'&&payment.amount===PLANS[order.plan];
+  }
+  async function settle(base,order,payment){
+    if(!matches(order,payment))throw new ClientError('Payment amount, currency or order mismatch',409);
+    if(payment.status==='refunded'||Number(payment.amount_refunded)>0){
+      await rpc(base,'ju9_revoke_payment',{p_order:order.provider_order,p_payment:payment.id,p_reason:'refund'});
+      return {status:'revoked'};
+    }
+    // An authorised gateway payment is not sufficient. Require captured status and captured:true.
+    if(payment.status!=='captured'||payment.captured!==true||payment.amount_refunded!==0)return {status:'pending'};
+    return await rpc(base,'ju9_fulfill',{p_order:order.provider_order,p_payment:payment.id,p_amount:payment.amount,p_currency:payment.currency});
+  }
+  function checkout(order){
+    if(!orderPattern.test(order.order_id||'')||order.amount!==PLANS[order.plan]||order.currency!=='INR')throw new ClientError('Order could not be confirmed',503);
+    return {status:'open',key:env.RAZORPAY_KEY_ID,order_id:order.order_id,amount:order.amount,currency:'INR',plan:order.plan,test:true};
+  }
+  async function create(base,buyer,plan){
+    if(!Object.hasOwn(PLANS,plan))throw new ClientError('Invalid plan');
+    const order=await rpc(base,'ju9_reserve_order',{p_buyer:buyer,p_plan:plan});
+    if(order?.status==='open'){
+      // Reconcile first in case payment succeeded while the browser was closed.
+      const result=await reconcile(base,buyer);
+      return result?.status==='pending'?checkout(order):result;
+    }
+    if(!order?.fresh||order.status!=='reserved'||!uuidPattern.test(order.id)||order.amount!==PLANS[plan]||order.currency!=='INR'||order.plan!==plan){
+      return {status:'review',message:'An earlier checkout is being reconciled. Do not pay again.'};
+    }
+    // Receipt identifies the local reservation. A timeout leaves it reserved for manual
+    // reconciliation instead of blindly creating a second provider order.
+    const external=await gateway('/orders','POST',{amount:order.amount,currency:'INR',receipt:order.id,partial_payment:false});
+    if(!orderPattern.test(external?.id||'')||external.amount!==order.amount||external.currency!=='INR'||external.receipt!==order.id)throw new ClientError('Order creation requires reconciliation; do not retry payment.',503);
+    await rpc(base,'ju9_attach_order',{p_id:order.id,p_order:external.id,p_amount:external.amount,p_currency:external.currency});
+    return checkout({...order,order_id:external.id});
+  }
+  async function verify(base,buyer,body){
+    if(!orderPattern.test(body.order_id||'')||!paymentPattern.test(body.payment_id||''))throw new ClientError('Invalid checkout response');
+    const order=await rpc(base,'ju9_find_order',{p_order:body.order_id});
+    if(!order||order.buyer_id!==buyer||order.provider_order!==body.order_id)throw new ClientError('Order not found',404);
+    if(!signed(env.RAZORPAY_KEY_SECRET,order.provider_order+'|'+body.payment_id,body.signature))throw new ClientError('Payment signature did not match',403);
+    return settle(base,order,await getPayment(body.payment_id));
+  }
+  async function reconcile(base,buyer){
+    const order=await rpc(base,'ju9_pending_order',{p_buyer:buyer});
+    if(!order)return {status:'none'};
+    if(order.buyer_id!==buyer||order.status!=='open'||!orderPattern.test(order.provider_order||''))return {status:'review',message:'An earlier checkout requires operator review. Do not pay again.'};
+    const result=await gateway('/orders/'+order.provider_order+'/payments?count=100');
+    if(!Array.isArray(result?.items))throw new ClientError('Could not confirm payment status',503);
+    const captured=result.items.filter(p=>p.status==='captured'||p.status==='refunded');
+    if(captured.length>1)throw new ClientError('Multiple payments require operator review. Do not pay again.',409);
+    if(captured.length===1)return settle(base,order,await getPayment(captured[0].id));
+    return {status:'pending'};
+  }
+  async function billing(request){
+    try{
+      if(request.method!=='POST')return reply({error:'Method not allowed'},405);
+      const base=requireConfig(env),buyer=await authenticate(base,request),body=decode(await raw(request,16*1024));
+      let result;
+      if(body.action==='create')result=await create(base,buyer,body.plan);
+      else if(body.action==='verify')result=await verify(base,buyer,body);
+      else if(body.action==='reconcile')result=await reconcile(base,buyer);
+      else throw new ClientError('Unknown action');
+      return reply(result);
+    }catch(e){return reply({error:e instanceof ClientError?e.message:'Unexpected error. Check payment status before retrying.'},e instanceof ClientError?e.status:503)}
+  }
+  async function webhook(request){
+    try{
+      if(request.method!=='POST')return reply({error:'Method not allowed'},405);
+      const base=requireConfig(env),bytes=await raw(request);
+      if(!signed(env.RAZORPAY_WEBHOOK_SECRET,bytes,request.headers.get('x-razorpay-signature')))throw new ClientError('Invalid webhook signature',403);
+      const event=decode(bytes),payload=event.payload||{};
+      const isCapture=event.event==='payment.captured'||event.event==='order.paid';
+      const isRefund=event.event==='refund.processed';
+      const isDispute=event.event==='payment.dispute.created';
+      if(!isCapture&&!isRefund&&!isDispute)return reply({status:'ignored'});
+      const pid=isRefund?payload.refund?.entity?.payment_id:isDispute?payload.dispute?.entity?.payment_id:payload.payment?.entity?.id;
+      const payment=await getPayment(pid);
+      const order=await rpc(base,'ju9_find_order',{p_order:payment.order_id});
+      if(!order)return reply({status:'ignored'}); // a different merchant product's order
+      if(!matches(order,payment))throw new ClientError('Payment requires operator review',409);
+      if(isRefund||isDispute){
+        await rpc(base,'ju9_revoke_payment',{p_order:order.provider_order,p_payment:payment.id,p_reason:isRefund?'refund':'dispute'});
+        return reply({status:'recorded'});
+      }
+      const result=await settle(base,order,payment);
+      // Credit is transactional and keyed by the gateway order/payment, so repeated events
+      // cannot extend access twice. Retry when capture has not yet been confirmed.
+      return reply(result,result?.status==='pending'?503:200);
+    }catch(e){return reply({error:e instanceof ClientError?e.message:'Webhook not processed; retry required'},e instanceof ClientError?e.status:503)}
+  }
+  return {billing,webhook};
+}

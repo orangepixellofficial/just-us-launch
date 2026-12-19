@@ -15,7 +15,7 @@ test('admin status matches trial precedence, grant expiry, and suspension',()=>{
 });
 test('summary counts only returned records and unreviewed reports',()=>{
  assert.deepEqual(adminSummary(rows,[{reviewed_at:null},{reviewed_at:'2026-12-17'}],now),
- {owners:5,trial:1,basic:1,premium:1,suspended:1,expired:1,paired:1,pending:1});
+ {owners:5,trial:1,basic:1,premium:1,suspended:1,expired:1,removed:0,setup:0,paired:1,pending:1});
 });
 test('search finds owner or partner with case-insensitive status filtering',()=>{
  assert.deepEqual(adminFilter(rows,'  iZZA ','trial',now),[rows[0]]);

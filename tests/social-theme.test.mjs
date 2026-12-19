@@ -41,7 +41,7 @@ test('welcome CTAs remain functional and light theme is the default', async()=>{
  assert.match(html,/theme-color" content="#FFFFFF"/);
  assert.match(app,/\$\('navLogin'\)\.onclick=\$\('heroLogin'\)\.onclick=chatLogin/);
  assert.match(app,/\$\('goPlans'\)\.onclick=\$\('getStarted'\)\.onclick/);
- assert.match(app,/\$\('partnerStart'\)\.onclick=partnerSetup/);
+ assert.match(app,/\$\('partnerStart'\)\.onclick=chatLogin/);
  assert.match(chat,/let dark=false/);
  assert.match(css,/--brand-gradient:#ffe54c/);
  assert.match(css,/\.ju-calloverlay\{background:#121212/);
@@ -55,6 +55,6 @@ test('real elapsed call display handles invalid, minute and hour values',async()
  assert.equal(formatCallElapsed(start,base-1000),'');
  assert.equal(formatCallElapsed(null,base),'');
  const code=await read('public/chat11.js');
- assert.match(code,/callClock\.read\(\)/);
+ assert.match(code,/formatCallElapsed\(current\?\.accepted_at\)/);
  assert.match(code,/clearInterval\(callClockTimer\)/);
 });

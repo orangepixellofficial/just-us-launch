@@ -1,0 +1,85 @@
+READ LAUNCH-START-HERE.txt FIRST FOR HOSTED DEPLOYMENT.
+
+JUST US 14.0 — HOSTED BETA
+Orange Pixel | Local controlled beta
+
+This is the complete cumulative project, not an incremental patch.
+It is based on the 12.9 Live Admin and Feedback source. The supplied ZIP
+contained the 12.6 relationship-count build (folder label 12.4); all newer
+admin and feedback updates are included.
+
+WHAT CHANGED
+- Just Us logo updated to the approved yellow-and-gold chat bubbles with
+  dark dots and heart, using the same transparent WebP asset throughout the
+  landing, authentication, chat rail, calls, public pages and favicon. The
+  Orange Pixel wordmark is unchanged.
+- Compact About Orange Pixel introduction and logo under landing plans.
+  All company information is on the landing page; no separate about
+  page or button. The Privacy Policy is unchanged.
+- Public Privacy Policy at /privacy.html, linked from the landing page,
+  footer, login and consent forms. Also available at /privacy on the local server.
+- Policy describes beta data handling, permissions, stored chat encryption
+  limits, retention and the in-app feedback contact. Before a public launch,
+  add a verified public support email, finalize deletion/retention procedures
+  and review the policy. No production compliance certification is implied.
+- Approved Social Edition: white and black with lemon-yellow controls and soft
+  yellow messages. Light default on new browsers; saved dark preference retained.
+- Centered mobile welcome, compact chat controls, dark audio/video call UI.
+- Call duration displays the actual elapsed time since server acceptance,
+  and is shown only while the real WebRTC connection is connected.
+- Phone toolbar uses outline icons instead of labels. Tablet uses a 72px rail.
+  Desktop keeps descriptive labels. All actions retain names for assistive tools.
+- Mobile call controls and operator navigation use compact icons.
+- Yellow variant of the original Just Us chat-bubble brand and original Orange Pixel logo, optimized
+  into local WebP assets. No external fonts or animation library.
+- Landing, pricing, account creation, login, chat, call overlay, Together,
+  feedback, and operator console share the same theme.
+- Responsive desktop, tablet and mobile styles; reduced-motion preference.
+- Preserves actual trial, authentication, messaging, photo/voice notes,
+  reactions, read receipts, calls, shared habits, study notes, relationship
+  counter, admin controls, metrics, feedback and safety logic.
+
+WHEN READY TO TEST (WINDOWS + VS CODE)
+1. Stop the previous server (Ctrl+C in its terminal).
+2. Extract this ZIP to a NEW folder. Keep your old project as a backup.
+3. Copy your working .env from your old project into the new project folder
+   beside package.json. If you have no .env, copy .env.example to .env and
+   enter your own private key locally. This ZIP does not include a .env file.
+   Never upload or share a populated .env. Rotate the previously
+   exposed server secret before using it.
+4. For the existing Supabase setup, if 14-admin-controls.sql and
+   15-activity-feedback.sql have NOT already been applied, back up your
+   database and run these two scripts in that order in SQL Editor. If either
+   errors, stop and diagnose. Do not recreate your database or delete chats.
+   No Aurora-specific migration is required. Existing SQL scripts for earlier
+   versions are retained for reference and existing-install verification.
+5. Open the extracted project folder in VS Code (the folder with package.json).
+   Node.js 22 or newer is required. No npm install is needed. In Terminal:
+       npm test
+       npm run dev
+6. Open http://127.0.0.1:5173 in Chrome. Open an incognito window for the
+   partner account; log into each account with its own username and password.
+   The theme choice persists locally. A moon/sun changes appearance only.
+7. Admin: http://127.0.0.1:5173/admin (operator email/password). Permissions
+   are checked by server and database. The public login has no admin link.
+8. Check the 10-day trial, messages in both directions, reaction/edit/delete,
+   media, calls, call history, habits, Together date/counter, feedback, and
+   admin live activity and reports. Try at mobile and tablet sizes. The study
+   icon switches to notes and back, retaining visible live-call status.
+   Use fictional test content. Test real WebRTC on separate devices and
+   different networks before deployment.
+
+VALIDATION
+- All 60 automated tests passed, including contrast, controls, and timer checks.
+- HTTP smoke check verified public screens, stylesheet, logos, study library,
+  app scripts and admin route; private .env and server source were not served.
+- Browser layout/real Supabase account, real two-device calling and all-device
+  performance have NOT been verified here. There is no guarantee of zero bugs.
+
+NOT PRODUCTION READY
+- No real payments/auto billing. Full Premium 10-day free trial.
+- Existing messages are access-restricted, NOT end-to-end encrypted.
+  Partner-held keys and recovery codes are planned (ENCRYPTION-ROADMAP.txt).
+- The local session server is for local testing, not production hosting.
+- Review production privacy, terms, data retention, study-material rights,
+  support, consent, security, and call reliability before a public launch.

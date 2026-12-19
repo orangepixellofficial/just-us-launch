@@ -1,0 +1,99 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> just-us-social@15.0.0 test
+> node --test tests/*.test.mjs
+
+✔ landing includes a brief Orange Pixel description below plans (85.952036ms)
+✔ company introduction is inline only and responsive; privacy still works (51.940631ms)
+✔ customer feedback requires valid submitted text, category and review rating (7.865312ms)
+✔ feedback and aggregate activity are admin restricted and user submission is scoped (5.154818ms)
+✔ dedicated admin URL is served and ordinary login no longer links to operator login (1.928757ms)
+✔ activity and feedback list are read-retry operations but feedback submission is never replayed (8.315426ms)
+✔ valid admin durations are constrained and require a reason (13.880925ms)
+✔ new SQL is transaction scoped, explicitly admin checked and audited (1.627854ms)
+✔ server only adds explicit new RPCs; audit can retry but mutation cannot (0.637746ms)
+✔ admin status matches trial precedence, grant expiry, and suspension (8.481598ms)
+✔ summary counts only returned records and unreviewed reports (12.595966ms)
+✔ search finds owner or partner with case-insensitive status filtering (23.119964ms)
+✔ Aurora CSS follows the previous styles and both logos are local allowed assets (120.264812ms)
+✔ theme preference is shared and portal route remains dedicated (62.074256ms)
+✔ username login uses private lookup, exposes only tokens (20.762179ms)
+✔ partner independently consents; no call on missing consent (1.96217ms)
+✔ valid temporary credential activates once with synthetic Auth identifier (3.12937ms)
+✔ wrong username or password never reveals the lookup (1.532815ms)
+✔ local configuration and origin gates; rate limit enforced (21.167562ms)
+✔ custom temporary password validation explains errors without calling upstream (2.522732ms)
+✔ partner must choose a different permanent password (0.982232ms)
+✔ new password is never trimmed or changed (1.595152ms)
+✔ passwords may be letters-only, digits-only, Unicode, or contain spaces (8.029255ms)
+✔ existing shorter logins are passed through to Auth, not blocked by UI policy (1.114089ms)
+✔ temporary PIN and permanent login password are kept distinct and unmodified (1.093902ms)
+✔ a permanent password shorter than six characters is rejected before upstream calls (0.883287ms)
+✔ reject malformed unicode and whitespace-only inputs consistently (0.92223ms)
+✔ Supabase policy failure is clearly distinguished from an invalid temporary password (1.840993ms)
+✔ day key retains local date (7.914184ms)
+✔ media decoding rejects executable MIME types (0.713267ms)
+✔ migration is transactional and preserves current authentication (3.522696ms)
+✔ full trial takes precedence over Basic grant (0.461055ms)
+✔ new tables have closed client access; RPCs granted explicitly (1.981106ms)
+✔ outline chat icons are local, static SVG with inherited color (2.741292ms)
+✔ restored notes and theme controls have local routes and accessible icons (102.073995ms)
+✔ single notes toggle preserves chat and call state without marking unseen messages read (1.638303ms)
+✔ header counts calendar days locally across midnight, with no extra read (3.719166ms)
+✔ partner changes are picked up after 60 seconds and cleared when date removed (0.68242ms)
+✔ tracker errors preserve last count and back off without rejecting chat sync (0.939793ms)
+✔ late tracker response cannot display a revoked or disposed tracker (0.575429ms)
+✔ hosted deployment accepts only explicit HTTPS origin and valid public and private credential types (7.060983ms)
+✔ public signup is disabled even if SMTP and support are configured (1.059126ms)
+✔ hosted HTTP serves public routes, restrictive headers and safe runtime config without private assets (682.802005ms)
+✔ hosted mutations require exact browser origin and use secure host-only opaque cookies (239.004443ms)
+✔ new hosted partner passwords require twelve characters, while existing logins are unchanged (2.216337ms)
+✔ configured public support email appears in policy without exposing environment settings (44.761919ms)
+✔ public privacy policy is linked from landing, footer and account consent (11.849765ms)
+✔ policy is readable without login, has working section anchors and states actual limitations (37.317243ms)
+✔ privacy layout follows responsive shared theme (25.396215ms)
+[Just Us] POST /rest/v1/rpc/ju11_react 403 42501
+✔ one source exhausting the login budget does not deny an unrelated source, and spoofed headers are ignored by default (438.798957ms)
+✔ fixed-window identity limit resets; per-account RPC concurrency is isolated (0.854202ms)
+✔ three-session cap prevents one user holding all slots (554.015931ms)
+✔ AAL1 blocks admin RPC and legacy endpoint; MFA verify rotates session and permits admin request (5.077474ms)
+✔ password update without proof is rejected and raw SQL errors hidden (3.527222ms)
+✔ Hosted startup fails closed without database security migration (3.046794ms)
+✔ database migration statically includes critical boundaries; SQL execution requires staging (17.550899ms)
+✔ email codes are sent and verified only for approved existing owners (7.718001ms)
+[Just Us] POST /rest/v1/rpc/ju11_sync 403 42501
+[Just Us] POST /rest/v1/rpc/ju11_react 403 42501
+[Just Us] POST /rest/v1/rpc/ju11_sync 401 PGRST301
+[Just Us] POST /rest/v1/rpc/ju11_react 401 PGRST301
+[Just Us] POST /auth/v1/token 429 over_request_rate_limit
+[Just Us] refresh network Error ECONNRESET
+✔ sessions survive page refresh, are isolated per browser, and never use service key (46.879671ms)
+✔ one refresh shared across simultaneous sync and reaction (4.610679ms)
+✔ database permission error never refreshes or replays a request (4.373634ms)
+✔ actual JWT rejection retries an eligible read once, never a mutation (4.316595ms)
+✔ 429 blocks repeated token refreshes from both accounts until Retry-After (13.466067ms)
+✔ clock skew does not trigger an immediate refresh (6.752726ms)
+✔ failed token network request backs off instead of repeatedly refreshing (4.303662ms)
+✔ logout closes only that local browser session; invalid cookies fail closed (4.77713ms)
+✔ sync uses explicit current user bearer and retries once after permission failure (96.730576ms)
+✔ mutations are not replayed even when authorization fails (1.138686ms)
+✔ missing or different logged-in account is never sent anonymous or foreign RPC (0.329899ms)
+✔ repeated failure cannot trigger unbounded refreshes (1.736226ms)
+✔ successful sync does not refresh session unnecessarily (0.498165ms)
+✔ white and lemon palette supplies readable text and primary actions in both themes (87.10646ms)
+✔ mobile and tablet tools keep icon labels accessible, and compact icon art is available (82.661553ms)
+✔ welcome CTAs remain functional and light theme is the default (105.050407ms)
+✔ real elapsed call display handles invalid, minute and hour values (101.108188ms)
+✔ tracker rejects five digit years, impossible days and future dates (7.263754ms)
+✔ relationship duration and next anniversary are calculated from calendar dates (1.633144ms)
+✔ first day and anniversary day are zero day counts when applicable (0.742933ms)
+✔ leap dates and month ends clamp to last valid day (0.369062ms)
+✔ calendar day count ignores daylight-saving changes and UTC date is shared (0.305403ms)
+ℹ tests 79
+ℹ suites 0
+ℹ pass 79
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 3054.984346

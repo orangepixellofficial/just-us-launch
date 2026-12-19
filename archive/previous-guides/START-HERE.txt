@@ -1,0 +1,119 @@
+READ LAUNCH-START-HERE.txt FIRST FOR HOSTED DEPLOYMENT.
+
+JUST US 14.0 — HOSTED BETA — READ AURORA-START-HERE.txt FIRST.
+The older notes below are retained for migration history only.
+
+JUST US 12.4 — AUTH RATE LIMIT FIX
+Stop any previous server before opening this version.
+The terminal confirmed HTTP 429 from Supabase Auth. This version prevents
+refresh storms, respects Retry-After, uses upstream time for token expiry,
+and never refreshes a session simply due to a database privilege error.
+No new SQL is required. Existing accounts, messages and features stay intact.
+Extract the entire ZIP into a fresh folder. Keep .env private. Your secret
+key was visible in a screenshot: rotate it in Supabase and put the new key
+into the blank JUSTUS_SERVER_SECRET field in .env on your computer only.
+Wait at least five minutes after the last rate-limit error before testing;
+actual recovery depends on Supabase's configured limits and Retry-After.
+Open the folder in VS Code, run npm run dev, and open 127.0.0.1:5173.
+Use one normal and one incognito profile. Log in once in each. If a problem
+remains, copy only the [Just Us] terminal lines, not .env or credentials.
+35 automated tests passed; real Supabase and two-device calls still require testing.
+
+JUST US 12.3 — SESSION STABILITY REBUILD
+Extract the ENTIRE new ZIP (server files changed). Copy your working private
+.env file into the new project folder. Stop old server, open new folder in
+VS Code, run npm run dev. Log in normally in one browser profile and incognito
+or separate profile for the other account.
+No SQL migration is needed if 12.2 already worked against the database.
+Username/email login now uses a local server-held session; the browser stores
+an opaque HttpOnly cookie. All operations use that user's Supabase access token.
+The local server uses an in-memory session store with 24h inactivity timeout;
+server restart requires login. This is not a production deployment architecture.
+Real backend logs, two-device calls, and feature testing are still needed.
+
+JUST US 12.2 — SESSION RECOVERY UPDATE
+For existing Just Us 12.1 installations, replace public/app.js and public/chat11.js
+from this ZIP, restart the local server, hard refresh both browsers, and sign
+in once per browser profile. For older versions extract the full ZIP, copy the
+working private .env, and run npm run dev from the new folder.
+No database changes. Never grant access to anonymous users. The app now uses
+the current account's access token explicitly and retries sync once after an
+authorization failure; sends and reactions are not silently replayed.
+This addresses a possible session failure, not a verified live root cause.
+
+JUST US 12 — REDESIGNED CHAT + STUDY NOTES
+Upgrade from version 11/11.1: no database migration required. Stop your old
+local server, extract the entire new ZIP to a fresh folder, and copy the
+working private .env file from your old project into the new project root.
+Open the new project in VS Code and run npm run dev.
+The small i icon above Send opens the study-library reader. Tap the same
+icon to return to the conversation or call. Calls stay connected with visible
+microphone/camera status in notes mode. The theme icon only changes theme.
+Moon/sun switches light/dark theme without switching pages.
+Included study materials are user-supplied; check redistribution permission
+before including any third-party materials in a public commercial release.
+
+For new installations only, follow the original setup below.
+ 
+JUST US 11 — FULL TRIAL CHAT (LOCAL BETA)
+========================================
+Your existing accounts, trial dates, username/password setup, and chat records
+are preserved. The 10-day FREE trial unlocks every implemented chat feature.
+Basic: ₹99/30 days (planned), text, photo, reactions, read receipts, online status.
+Premium: ₹199/30 days (planned), Basic + voice notes, audio/video calls,
+shared habits, anniversary and goal. No real payments or automatic renewal.
+
+STEP 1 — SQL (existing Supabase project)
+Back up your database. Open Supabase SQL Editor > New query. Paste and run the
+ENTIRE database/12-full-trial-chat.sql once. This assumes your existing 10.3
+setup (07-free-trial.sql and 11-password-fix.sql) already works. Don't rerun
+those older scripts or delete tables. If an error occurs, stop and capture it.
+Then run database/13-verify-full-trial.sql separately to check permissions.
+The migration adds new tables and replaces two access/status functions;
+it does NOT reset your expired trials or passwords.
+
+STEP 2 — Run the NEW project
+Extract the entire ZIP to a new folder on your Desktop. Open the folder that
+contains package.json in VS Code. Your public Supabase settings are included.
+Copy ONLY your local .env configuration from the working 10.3 folder, or paste
+your private replacement server key in this project's .env. Never share it.
+A previous screenshot exposed your old server secret: revoke and rotate it
+in Supabase before use. Keep the old project as a backup.
+Stop the old server (Ctrl+C). In the new folder's terminal:
+  npm test
+  npm run dev
+Open http://127.0.0.1:5173/ and hard refresh (Ctrl+F5).
+
+STEP 3 — Test both accounts
+Owner uses their own username/password; owner email is also accepted.
+Partner uses THEIR reserved username, not the owner's. If already activated,
+use normal Chat login with permanent password. If not, the owner must replace
+an expired temporary password, share it privately, and partner uses First-time
+partner setup to create their own permanent password and consent.
+Use separate browser profiles (normal + incognito) for the two accounts.
+If trial expired, an admin may grant complimentary 30-day access to test.
+Owner grants don't require any payment. During an active trial, all features
+remain unlocked even if a Basic grant has been added.
+
+STEP 4 — Test full features
+Send text both ways; react, edit/delete own messages, check read/online status.
+Send compressed photos under 2 MB each; play a voice note recorded up to 60s.
+Use Habits to create a shared habit; both users check their own box.
+Together has anniversary and goal. Press audio or video call, allow device
+permissions, accept from the other account, test both microphones/cameras,
+end the call and inspect history. Use headphones and separate devices/profiles
+if hardware cannot be shared. Localhost is only reachable from this PC.
+Browser alerts require permission and work only while the app is open.
+
+LIMITATIONS — TEST BEFORE PUBLIC LAUNCH
+This is a local beta. Node serves localhost only; do not upload .env or
+server keys to GitHub. Media: 2 MB per item / 20 MB per space, database quota
+applies. The app polls approximately every 1.8s instead of instant push.
+Call media uses WebRTC, default STUN only. Some networks need a configured
+TURN relay with short-lived credentials, HTTPS and deployed server; don't
+put long-lived TURN secrets in public/config.js. Calls and actual SQL have
+not been verified against your live Supabase project, and browser-to-browser
+audio/video must be tested. Closed-browser notifications are not implemented.
+Messages/media are access restricted, not end-to-end encrypted. No payment
+processing. Account recovery, age/identity verification, data deletion,
+terms/privacy review and operational safety need production work.

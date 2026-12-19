@@ -3,10 +3,12 @@ import {randomBytes,timingSafeEqual} from 'node:crypto';
 import {loginLimiter,operationLimiter} from './limits.mjs';
 import {LOCAL_ORIGINS,originAllowed} from './deployment.mjs';
 import {newPasswordOk} from '../public/password-policy.js';
-const RPCS=new Set('ju13_submit_feedback ju13_admin_feedback ju13_admin_review_feedback ju13_admin_metrics ju12_admin_change ju12_admin_audit ju10_admin_list ju10_admin_mark_report ju10_admin_reports ju10_cancel_partner ju10_choose_username ju10_owner_consent ju15_create_partner_invite ju10_start_trial ju10_status ju10_together_get ju10_together_save ju9_close ju9_edit ju9_send ju11_call_action ju11_call_signal ju11_call_signals ju11_call_start ju11_get_media ju11_habit_add ju11_habit_delete ju11_habit_toggle ju11_habits_get ju11_react ju11_send_media ju11_sync'.split(' '));
+import {authPassword,verifyPassword,ADMIN_MIN,CHAT_MIN} from './credentials.mjs';
+import {makeAccountManager} from './accounts.mjs';
+const RPCS=new Set('ju13_submit_feedback ju13_admin_feedback ju13_admin_review_feedback ju13_admin_metrics ju12_admin_change ju12_admin_audit ju10_admin_list ju10_admin_mark_report ju10_admin_reports ju16_admin_set_removed ju10_choose_username ju10_owner_consent ju10_start_trial ju10_status ju10_together_get ju10_together_save ju9_close ju9_edit ju9_send ju11_call_action ju11_call_signal ju11_call_signals ju11_call_start ju11_get_media ju11_habit_add ju11_habit_delete ju11_habit_toggle ju11_habits_get ju11_react ju11_send_media ju11_sync'.split(' '));
 const READ_RETRY=new Set(['ju13_admin_feedback','ju13_admin_metrics','ju12_admin_audit','ju10_status','ju10_admin_list','ju10_admin_reports','ju10_together_get','ju11_sync','ju11_get_media','ju11_habits_get','ju11_call_signals']);
 const TTL=8*3600*1000,MAX=150,PER_USER=3;
-const adminOperation=n=>/^ju(?:10|12|13)_admin_/.test(n);
+const adminOperation=n=>/^ju(?:10|12|13|16)_admin_/.test(n);
 const res=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 const fail=(message,status=400,code='')=>res({error:message,code},status);
 const ended=()=>fail('Your session ended. Please sign in again.',401,'SESSION_ENDED');
@@ -16,7 +18,7 @@ async function body(request,limit=4096){
  try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.length;if(n>limit){await reader.cancel();throw Error('Request too large')}chunks.push(value)}return JSON.parse(Buffer.concat(chunks).toString('utf8'))}finally{reader.releaseLock()}
 }
 function expiry(token){try{const p=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString());return Number(p.exp)*1000||0}catch{return 0}}
-export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=>performance.timeOrigin+performance.now(),origins=LOCAL_ORIGINS,hosted=false,minPasswordLength=6}={}){
+export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=>performance.timeOrigin+performance.now(),origins=LOCAL_ORIGINS,hosted=false,minPasswordLength=CHAT_MIN}={}){
  const cookieName=hosted?"__Host-ju_session":"ju12_session";
  const cookie=(id,max=86400)=>cookieName+"="+id+"; Path=/; HttpOnly; SameSite=Strict; Max-Age="+max+(hosted?"; Secure":"");
  const sid=request=>{const pair=(request.headers.get("cookie")||"").split(";").map(x=>x.trim()).filter(x=>x.startsWith(cookieName+"="));if(pair.length!==1)return null;const id=pair[0].slice(cookieName.length+1);return /^[a-f0-9]{64}$/.test(id)?id:null};
@@ -27,6 +29,7 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
  const adminEnrollKey=env.JUSTUS_ADMIN_ENROLL_TOKEN||'';
  const secret=env.JUSTUS_SERVER_SECRET||env.SUPABASE_SERVICE_ROLE_KEY||'';
  const sessions=new Map();
+ const manageAccount=makeAccountManager({env,fetcher});
  let authInFlight=0;
  let refreshBlockedUntil=0;
  function safeLog(...fields){console.warn('[Just Us]',...fields)}
@@ -146,7 +149,14 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
      const email=String(data.email||'').trim(),password=String(data.password||'');
      if(!email||email.length>254||!password||Buffer.byteLength(password)>256)return fail('Invalid email or password.',401);
      if(!allowAttempt(source,'email-login',email.toLowerCase()))return fail('Too many sign-in attempts. Wait five minutes.',429);
-     const loginResult=await upstream(c,'/auth/v1/token?grant_type=password','POST',{email,password});
+     if(secret){
+      const headers={apikey:secret,'Content-Type':'application/json'};
+      if(!secret.startsWith('sb_secret_'))headers.Authorization='Bearer '+secret;
+      const gate=await fetcher(c.base+'/rest/v1/rpc/ju16_email_login_allowed',{method:'POST',headers,body:JSON.stringify({p_email:email.toLowerCase()}),signal:AbortSignal.timeout(8000)});
+      if(!gate.ok)return fail('Sign-in is temporarily unavailable.',503);
+      if(await gate.json()!==true)return fail('Invalid email or password.',401);
+     }
+     const {result:loginResult}=await verifyPassword(env,email,password,password=>upstream(c,'/auth/v1/token?grant_type=password','POST',{email,password}));
      if(loginResult.r.status===429)return fail('Authentication is rate limited. Wait before signing in again.',429,'AUTH_RATE_LIMITED');
      if(!loginResult.r.ok)return fail('Invalid email or password.',401);
      return await adopt(c,request,loginResult.value);
@@ -195,16 +205,29 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
     if(!result.r.ok||jwtClaims(result.value?.access_token||'').aal!=='aal2'||jwtClaims(result.value?.access_token||'').sub!==s.user.id)return fail('Invalid authenticator code.',401);
     return await adopt(c,request,result.value,'mfa');
    }
+   if(path==='/api/accounts'){
+    release=allowOperation(s.user.id,'account-setup',5);
+    if(!release)return fail('Please slow down and try again.',429);
+    const result=await manageAccount(c,s,data,(name,args)=>upstream(c,'/rest/v1/rpc/'+name,'POST',args,s.access));
+    return result.ok?res({ok:true}):fail(result.error,result.status);
+   }
    if(path==='/api/session/password'){
     if(clock()-s.created>10*60000)return fail('Sign in again before changing your password.',403);
     // Bootstrap only via recent verified email code, or require current password.
+    let currentEffective;
     if(s.authMethod!=='otp'){
      if(typeof data.currentPassword!=='string'||!data.currentPassword||Buffer.byteLength(data.currentPassword)>256||!allowAttempt(source,'password-change',s.user.id))return fail('Confirm your current password.',403);
-     const confirmed=await upstream(c,'/auth/v1/token?grant_type=password','POST',{email:s.user.email,password:data.currentPassword});
+     const {result:confirmed,effective}=await verifyPassword(env,s.user.email,data.currentPassword,password=>upstream(c,'/auth/v1/token?grant_type=password','POST',{email:s.user.email,password}));
+     currentEffective=effective;
      if(!confirmed.r.ok||jwtClaims(confirmed.value?.access_token||'').sub!==s.user.id)return fail('Current password could not be verified.',403);
     }
     if(!newPasswordOk(data.password,minPasswordLength))return fail('Choose at least '+minPasswordLength+' characters and at most 72 UTF-8 bytes.');
-    const result=await upstream(c,'/auth/v1/user','PUT',{password:data.password,...(data.currentPassword?{current_password:data.currentPassword}:{})},s.access);
+    if(Array.from(data.password).length<ADMIN_MIN){
+     const check=await upstream(c,'/rest/v1/rpc/ju15_admin_identity','POST',{},s.access);
+     if(!check.r.ok||check.value!==false)return fail('Operator passwords require at least 12 characters.',403);
+    }
+    let password;try{password=authPassword(env,s.user.email,data.password)}catch(e){return fail(e.message,503)}
+    const result=await upstream(c,'/auth/v1/user','PUT',{password,...(currentEffective?{current_password:currentEffective}:{})},s.access);
     if(!result.r.ok)return fail('Password update rejected. Check Auth security settings.',result.r.status);
     s.authMethod='password';
     for(const [otherId,other] of sessions)if(otherId!==id&&other.user.id===s.user.id)sessions.delete(otherId);
@@ -215,7 +238,7 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
    if(data.name!=='ju11_send_media'&&Buffer.byteLength(JSON.stringify(data.args))>65536)return fail('Operation input too large.',413);
    if(adminOperation(data.name)&&jwtClaims(s.access).aal!=='aal2')return fail('Authenticator verification required.',403,'MFA_REQUIRED');
    release=allowOperation(s.user.id,data.name,data.name==='ju11_sync'?90:data.name==='ju11_call_signals'?120:data.name==='ju11_get_media'?20:60);
-   if(!release){safeLog('RPC local limit',data.name,429,'OP_RATE_LIMITED');return fail('Please slow down and try again.',429,'OP_RATE_LIMITED');}
+   if(!release)return fail('Please slow down and try again.',429,'OP_RATE_LIMITED');
    const token=s.access,send=()=>upstream(c,'/rest/v1/rpc/'+data.name,'POST',data.args,s.access);
    let result=await send();
    // A database privilege failure is not a token-expiry signal. Never refresh for 42501.

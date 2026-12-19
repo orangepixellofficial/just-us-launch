@@ -1,0 +1,129 @@
+JUST US 14.0 — HOSTED BETA EDITION
+Orange Pixel | Read this first before hosting
+
+This version keeps the 13.6 design, logos, chat, habits, calls, notes,
+relationship count, admin and privacy page. It adds a separate hosted
+server mode. No new database migration is required on a fully configured
+13.6 database. Do not reset the database or apply old migrations again.
+
+IMPORTANT — THIS IS A DEPLOYMENT CANDIDATE FOR A SMALL CLOSED BETA, NOT
+A PRODUCTION SECURITY CERTIFICATION OR A PUBLIC-RELEASE APPROVAL.
+Hosted tests use mocked Supabase responses. The real hosted backend,
+SMTP, two-device calls, admin authorization and cross-room isolation
+have not been tested on your live project.
+- Stored messages and attachments are not end-to-end encrypted. Do not
+  market them as E2EE. Use fictional test content until privacy safeguards,
+  deletion/retention procedures and support are ready.
+- The current server has in-memory sessions and limits, designed for one
+  running instance and a small cohort. Restarts, deploys and free-host idle
+  shutdown sign users out; chat/database records are not erased.
+- Public registration is CLOSED by default. The app flag is only a UI
+  gate: also disable new user signups in your Supabase Auth settings for
+  a closed beta. Existing accounts and invited partners can sign in.
+- New permanent passwords in HOSTED mode require at least 12 characters
+  (up to 72 UTF-8 bytes). Existing login passwords are not changed.
+  Local mode retains the previous six-character policy. Set Supabase Auth
+  to a matching minimum for new production passwords and use long,
+  unique passwords for existing privileged accounts.
+- Calls use WebRTC and a STUN service by default. Restrictive networks
+  may require TURN relay infrastructure and credentials with short expiry.
+- Verify your rights to publish the included study resources before a
+  public release; no need to share your user data or private credentials.
+
+1. LOCAL TEST (Windows / VS Code)
+Extract to a new folder. Copy your working .env from 13.6 into the new
+folder beside package.json. Keep the old project as backup.
+Run:
+    npm test
+    npm run dev
+Open http://127.0.0.1:5173. This is the original local mode.
+
+2. PREPARE SUPABASE
+Back up the database. Verify the project has all previous migrations,
+including 14-admin-controls.sql and 15-activity-feedback.sql.
+The optional database/16-launch-audit.sql is READ ONLY. Review output
+with the operator. Confirm RLS and restricted grants on all user data,
+then test two separate spaces and ensure neither can access the other's
+records; verify a non-admin cannot run any admin RPC.
+In Settings > API Keys, create a new server secret and revoke the
+previously exposed one. Do not expose it in URLs, public/config.js,
+screen captures, GitHub or browser code.
+Keep your Supabase publishable key public, private secret server-only.
+Disable new registrations for the closed beta in Supabase Auth settings.
+Keep email confirmation enabled. Before public registration, configure
+custom SMTP and test verification and recovery with external email
+addresses. The default SMTP is not intended for general public signup.
+In Auth > URL Configuration, set Site URL to your exact HTTPS deployment
+URL (after Render assigns it). Add the exact deployed root URL to the
+Redirect URLs list; keep the local test URL only if needed.
+Review live Security Advisor, RLS and administrator access. Use a strong
+operator password and MFA on the provider dashboards.
+
+3. PRIVATE GITHUB REPOSITORY
+Create a NEW PRIVATE repository (e.g. just-us-launch). Upload the contents
+of this extracted project's folder (package.json, server/, public/, tests/,
+database/, .gitignore, .env.example, documentation) at repository root.
+DO NOT upload your real .env or any file containing a private key.
+GitHub Pages cannot host the Node backend. Use GitHub for source only.
+
+4. RENDER HOSTED BETA
+Create a Render Web Service from the private repository. Use a single
+instance, Node runtime (22+), and leave the root directory blank if
+package.json is at repository root.
+    Build command: npm test
+    Start command: npm start
+    Health check path: /healthz
+Choose Free only for a contained beta; Render free instances sleep
+after idle time, and are not recommended for production.
+In Render Environment, separately set:
+    JUSTUS_LOCAL_ENABLED=true
+    SUPABASE_URL=<your project HTTPS URL>
+    SUPABASE_PUBLISHABLE_KEY=<your public key>
+    JUSTUS_SERVER_SECRET=<your NEW private secret>
+    JUSTUS_ALLOW_SIGNUP=false
+    JUSTUS_SMTP_READY=false
+    JUSTUS_SUPPORT_EMAIL=<optional verified public business address>
+Set JUSTUS_PUBLIC_ORIGIN to the exact https://...onrender.com URL
+if needed; Render supplies RENDER_EXTERNAL_URL automatically.
+PORT is set by the host. Do not change it to 5173.
+Optional JUSTUS_INSTAGRAM_URL is your official HTTPS Instagram link.
+Do not put any quotes around the values in the Render dashboard.
+Click Deploy after configuring the environment. Do not publish the
+URL to social media until the live tests below pass.
+A missing/invalid origin or key causes hosted startup to fail closed.
+If later changing to a custom domain, set the new exact HTTPS origin,
+update Supabase Auth redirect URLs, then retest.
+
+5. HOSTED TEST CHECKLIST
+[ ] Open the HTTPS URL and /healthz (should return ok).
+[ ] Verify landing, privacy and new yellow logo on phone and desktop.
+[ ] Sign in both existing test accounts; log out and refresh.
+[ ] Verify one account cannot read another unpaired space, or admin data.
+[ ] Text, emoji reaction, edit/delete, photos, voice notes.
+[ ] Audio/video calls from DIFFERENT networks and devices, including iOS.
+[ ] Notifications while open, habits, relationship counter, safety/report,
+    feedback, trial status and admin grant actions.
+[ ] After restart, sign back in and verify messages still exist.
+[ ] Verify /admin rejects non-admin users and private files return 404.
+[ ] Review browser console and Render logs; never share credentials.
+[ ] Verify signup is disabled until you decide to enable it.
+
+6. ONLY AFTER BETA APPROVAL — OPEN SIGNUP
+Finalize the privacy policy, support email, data deletion workflow,
+security review and cross-network testing. Decide whether to keep
+messages in a controlled beta or complete partner-held encryption first.
+Configure custom SMTP and verify email delivery/recovery; enable the
+desired Supabase Auth signup setting. Hosted config will not start if
+JUSTUS_ALLOW_SIGNUP=true without a verified public support email and
+JUSTUS_SMTP_READY=true. These are operator confirmations, not automatic
+checks. Setting them does not enable signup in Supabase by itself.
+Review costs/quotas and load before accepting a large number of users.
+Payments remain disabled; no transaction collection or auto-renewal.
+
+Official guidance:
+https://render.com/docs/web-services
+https://render.com/docs/free
+https://render.com/docs/health-checks
+https://supabase.com/docs/guides/auth/auth-smtp
+https://supabase.com/docs/guides/auth/redirect-urls
+https://supabase.com/docs/guides/security/production-checklist

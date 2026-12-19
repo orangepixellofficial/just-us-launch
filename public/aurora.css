@@ -454,3 +454,6 @@ dialog::backdrop,.adm-dialog::backdrop,.ju-feedback-dialog::backdrop{background:
 .about-orange-copy h2{font-size:1.12rem;line-height:1.3;letter-spacing:-.025em;margin:0 0 6px}
 .about-orange-copy p{color:var(--muted);font-size:.91rem;line-height:1.6;margin:0;max-width:640px}
 @media(max-width:650px){.about-orange{align-items:flex-start;flex-direction:column;gap:12px;margin-top:22px;padding:16px}.about-orange-logo{width:158px;padding:10px}}
+
+/* Permanent account management */
+.adm-removed{background:#fce5e5;color:#9b2828}.adm-setup{background:#fef0c7;color:#7a5100}.buyer-open-chat{display:block;text-align:center;background:var(--brand-gradient,#ffe54c);color:#171717;padding:13px 18px;border-radius:12px;font-weight:700;text-decoration:none}.adm-dialog form{display:grid;gap:10px}.adm-dialog .stack{margin:12px 0}.adm-card-head .actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.adm-dialog{max-height:90dvh;overflow:auto}
