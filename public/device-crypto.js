@@ -115,3 +115,14 @@ export async function createRoomDevice(rpc,{uid,space,owner,store=browserStore})
  };
  return {device,unlock,restore,list,share,autoShare,fingerprint:()=>fingerprint(device.publicKey),recovery:()=>code};
 }
+
+ // Optional read-only access to an already saved legacy key. Never creates or shares keys.
+export async function readStoredRoomKey({uid,space,store=browserStore}){
+ try{
+  const device=await store.get('device:'+uid+':'+space);
+  if(!device?.vault)return null;
+  const stored=await store.get('room:'+uid+':'+space);if(!stored)return null;
+  const context=te.encode(JSON.stringify(['JustUs20 storage',uid,space,device.id]));
+  return (await importRoomCode(await opened(device.vault,stored,context),space)).key;
+ }catch{return null}
+}

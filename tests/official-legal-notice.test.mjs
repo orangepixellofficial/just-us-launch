@@ -9,7 +9,7 @@ test('legal notice is visible on landing and registration; independent acceptanc
  assert.match(app.slice(app.indexOf('function landing()'),app.indexOf('function landing()')+2500),/\+legalNotice\+/);
  assert.match(app.slice(app.indexOf('function emailSignup()'),app.indexOf('function emailCode(')),/\+legalNotice\+.*id="email"/);
  assert.match(app,/id="termsAgree" required/);assert.match(app,/id="privacyAgree" required/);
- assert.match(app,/ju20_legal_status/);assert.match(app,/ju20_accept/);
+ assert.match(app,/ju21_legal_status/);assert.match(app,/ju21_accept/);
 });
 test('terms preserve Indian statutory rights and disclose payments, legacy data and grievance process',async()=>{
  const [index,terms,privacy,grievance]=await Promise.all([read('public/index.html'),read('public/terms.html'),read('public/privacy.html'),read('public/grievance.html')]);

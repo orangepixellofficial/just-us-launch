@@ -66,3 +66,11 @@ test('logout closes only that local browser session; invalid cookies fail closed
  assert.equal((await x.req('/api/rpc',{name:'ju11_sync',args:{},userId:'amal'},a)).status,401);
  assert.equal((await x.req('/api/rpc',{name:'ju11_sync',args:{},userId:'izza'},b)).status,200);
 });
+test('standard-chat bridge forwards authenticated writes and reads, including large media, never service credentials',async()=>{
+ const x=setup(),a=await x.sign('amal');
+ for(const [name,args] of [['ju21_legal_status',{}],['ju21_accept',{p_adult:true,p_terms:true,p_privacy:true}],['ju21_room_ready',{p_space:'room'}],['ju21_sync',{p_space:'room'}],['ju21_send',{p_space:'room',p_body:'hi'}],['ju21_edit',{p_id:1,p_body:'edit'}],['ju21_send_media',{p_space:'room',p_data:'A'.repeat(70000)}]]){
+  assert.equal((await x.req('/api/rpc',{name,args,userId:'amal'},a)).status,200,name);
+ }
+ assert.equal((await x.req('/api/rpc',{name:'ju21_send',args:{p_body:'hi'},userId:'amal'})).status,401);
+ for(const c of x.calls)assert.equal(c.opts.headers.apikey,'sb_publishable_test');
+});

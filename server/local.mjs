@@ -7,7 +7,7 @@ import {makeSessionBridge} from './session.mjs';
 import {clientSource} from './limits.mjs';
 import {loadDeployment,checkHostedRelease,checkDatabaseReady} from './deployment.mjs';
 const base=fileURLToPath(new URL('../public/',import.meta.url));
-const allowed=new Map([['/','index.html'],['/admin','index.html'],['/buyer','index.html'],['/privacy','privacy.html'],['/terms','terms.html'],['/grievance','grievance.html'],['/acceptable-use','acceptable-use.html'],['/refunds','refunds.html'],['/security','security.html'],...['index.html','app.js','password-policy.js','payments.js','room-crypto.js','device-crypto.js','acceptable-use.html','refunds.html','security.html','legal-contact.js','terms.html','grievance.html','config.js','beta.css','chat11.js','chat11.css','aurora.css','seasonal.css','just-us-logo.webp','orange-pixel.webp','icon.svg','study.html','reader.html','privacy.html'].map(x=>['/'+x,x])]);
+const allowed=new Map([['/','index.html'],['/admin','index.html'],['/buyer','index.html'],['/privacy','privacy.html'],['/terms','terms.html'],['/grievance','grievance.html'],['/acceptable-use','acceptable-use.html'],['/refunds','refunds.html'],['/security','security.html'],...['index.html','app.js','password-policy.js','payments.js','room-crypto.js','standard-chat.js','device-crypto.js','acceptable-use.html','refunds.html','security.html','legal-contact.js','terms.html','grievance.html','config.js','beta.css','chat11.js','chat11.css','aurora.css','seasonal.css','just-us-logo.webp','orange-pixel.webp','icon.svg','study.html','reader.html','privacy.html'].map(x=>['/'+x,x])]);
 // Only the included study resources are served; never expose the project directory.
 for(const chapter of ['ray-optics','integrals']){
  allowed.set('/library/'+chapter+'.pdf','library/'+chapter+'.pdf');
@@ -95,7 +95,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const hosted=process.argv.includes('--hosted');
   const {server,settings}=await createJustUsServer({hosted});
-  server.listen(settings.port,settings.host,()=>console.log('Just Us 17.4 '+(hosted?'hosted':'local')+': '+settings.origin));
+  server.listen(settings.port,settings.host,()=>console.log('Just Us 20.1.1 '+(hosted?'hosted':'local')+': '+settings.origin));
   for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),10000).unref()});
  }catch(e){console.error('Just Us configuration error:',e.message);process.exitCode=1}
 }

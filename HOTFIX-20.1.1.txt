@@ -1,0 +1,7 @@
+Just Us 20.1.1 hotfix. Apply ONLY over Just Us 20.1.0.
+Copy all contents into existing just-us-launch folder, replacing matching files.
+Do not replace .git, .env, or database files. No additional SQL migration.
+Restored call clock and serialized signaling from 19.1.
+Updated obsolete beta assertions to verify current privacy notice.
+125 automated tests pass locally. Real browser, device and hosted DB verification still pending.
+Run npm ci, npm test, npm pkg get version before deployment.

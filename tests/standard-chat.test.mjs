@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {standardRoomRpc} from '../public/standard-chat.js';
+import {generateRoomCode,importRoomCode,encryptText,encryptMedia} from '../public/room-crypto.js';
+import {readStoredRoomKey,createRoomDevice} from '../public/device-crypto.js';
+const space='room',userId='alice',png=new Uint8Array([137,80,78,71,13,10,26,10,1,2]);
+const b64=b=>Buffer.from(b).toString('base64');
+test('standard send and edit use separate RPCs and no encryption or key lookup',async()=>{
+ const calls=[];const wrapped=standardRoomRpc(async(n,a)=>{calls.push([n,a]);return true},{space,userId,loadKey:()=>{throw Error('unexpected key lookup')}});
+ await wrapped('ju9_send',{p_space:space,p_body:'hello'});
+ await wrapped('ju9_edit',{p_id:2,p_body:'updated',p_delete:false});
+ await wrapped('ju11_send_media',{p_space:space,p_kind:'photo',p_mime:'image/png',p_data:b64(png)});
+ assert.deepEqual(calls.map(x=>x[0]),['ju21_send','ju21_edit','ju21_send_media']);
+ assert.equal(calls[0][1].p_body,'hello');assert.equal(calls[2][1].p_data,b64(png));
+ await assert.rejects(()=>wrapped('ju9_send',{p_body:'ju18e1:reserved'}),/valid message/);
+ await assert.rejects(()=>wrapped('ju11_send_media',{p_mime:'image/png',p_data:b64([1,2,3])}),/invalid media/);
+});
+test('old encrypted text and attachment stay intact and never expose ciphertext without original key',async()=>{
+ const {key}=await importRoomCode(generateRoomCode(),space);
+ const body=await encryptText(key,space,userId,'old secret');
+ const messages=[{id:1,body,sender_id:userId},{id:2,body:'plain history',sender_id:userId},{id:3,body:'',sender_id:userId,media_kind:'photo',encrypted:true},{id:4,body:'',sender_id:userId,media_kind:'photo',encrypted:false}];
+ const calls=[];
+ const wrapped=standardRoomRpc(async(n,a)=>{calls.push(n);if(n==='ju21_sync')return {access:true,messages};if(n==='ju11_get_media')return {mime:'image/png',data:b64(png),encrypted:false};return true},{space,userId,loadKey:async()=>null});
+ const result=await wrapped('ju11_sync',{p_space:space});
+ assert.equal(result.messages[0].decryptFailed,true);assert.equal(result.messages[0].legacyEncrypted,true);
+ assert.doesNotMatch(result.messages[0].body,/ju18e1:/);assert.equal(result.messages[1].body,'plain history');assert.equal(result.messages[2].legacyLocked,true);
+ await assert.rejects(()=>wrapped('ju11_get_media',{p_id:3}),/unavailable/);
+ assert.equal((await wrapped('ju11_get_media',{p_id:4})).data,b64(png));
+ await wrapped('ju9_send',{p_space:space,p_body:'new'});
+ assert.equal(messages[0].body,body);assert.equal(messages[2].encrypted,true);assert.equal(calls.at(-1),'ju21_send');
+});
+test('saved key permits compatible old history read only; new data stays standard',async()=>{
+ const {key}=await importRoomCode(generateRoomCode(),space);
+ const body=await encryptText(key,space,userId,'old secret'),attachment=await encryptMedia(key,space,userId,'photo','image/png',png);
+ const messages=[{id:1,body,sender_id:userId},{id:2,body:'',sender_id:userId,media_kind:'photo',encrypted:true}];
+ const rpc=async(n)=>n==='ju21_sync'?{access:true,messages}:{mime:'image/png',data:attachment,encrypted:true};
+ const wrapped=standardRoomRpc(rpc,{space,userId,loadKey:async()=>key});
+ const result=await wrapped('ju11_sync',{p_space:space});
+ assert.equal(result.messages[0].body,'old secret');assert.equal(result.messages[0].legacyEncrypted,true);
+ assert.equal((await wrapped('ju11_get_media',{p_id:2})).data,b64(png));assert.equal(messages[0].body,body);
+});
+test('legacy local key helper never registers device, never writes, and tolerates blocked storage',async()=>{
+ const data=new Map();let writes=0,commitment=null;
+ const store={get:async k=>data.get(k),put:async(k,v)=>{writes++;data.set(k,v)},add:async(k,v)=>{if(data.has(k))throw Error('exists');writes++;data.set(k,v)}};
+ assert.equal(await readStoredRoomKey({uid:userId,space,store}),null);assert.equal(writes,0);
+ const original=await createRoomDevice(async(n,p)=>{if(n==='ju20_device_register')return;if(n==='ju18_room_crypto_status')return commitment;if(n==='ju18_room_crypto_init')return commitment=p.p_commitment;throw Error(n)},{uid:userId,space,owner:true,store});
+ const {key}=await original.unlock();const encrypted=await encryptText(key,space,userId,'old');
+ const before=writes,loaded=await readStoredRoomKey({uid:userId,space,store});
+ const rpc=standardRoomRpc(async()=>({access:true,messages:[{id:1,body:encrypted,sender_id:userId}]}),{space,userId,loadKey:async()=>loaded});
+ assert.equal((await rpc('ju11_sync')).messages[0].body,'old');assert.equal(writes,before);
+ assert.equal(await readStoredRoomKey({uid:userId,space,store:{get:async()=>{throw Error('blocked')}}}),null);
+});
+test('additive migration requires BOTH accounts, preserves encrypted writes and history, and restricts grants',async()=>{
+ const sql=await readFile(new URL('../database/30-standard-private-chat.sql',import.meta.url),'utf8');
+ const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
+ assert.match(sql,/not exists\(select 1 from public\.ju9_members m where m\.space_id=p_space\s+and not exists\(select 1 from ju21_private\.acceptance a where a\.user_id=m\.user_id\)/);
+ assert.match(sql,/perform public\.ju20_accept\(p_adult,p_terms,p_privacy\)/);
+ assert.match(sql,/left\(r\.body,7\)='ju18e1:'/);
+ assert.match(sql,/values\(mid,p_kind,p_mime,decoded,false\)/);
+ assert.match(sql,/revoke all on function public\.ju21_legal_status\(\).*from public,anon,authenticated,service_role/);
+ assert.match(sql,/acceptance enable row level security/);
+ assert.doesNotMatch(sql,/create or replace function public\.(ju9_send|ju9_edit|ju11_send_media)\(/);
+ assert.doesNotMatch(sql,/\b(drop|truncate)\s+(table|schema)|delete from public\.ju9_messages/i);
+ assert.doesNotMatch(app,/createRoomDevice|roomKeyForm|Recovery code<\/label>|Approve device/);
+ assert.match(app,/ju21_room_ready/);
+});

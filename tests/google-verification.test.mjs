@@ -108,7 +108,7 @@ test('Google route is served by hosted HTTP with no-store and flag is opt-in',as
  assert.equal(loadDeployment({...env,JUSTUS_GOOGLE_SIGNIN:'false'},{hosted:true}).publicConfig.googleSignIn,false);
  assert.equal(loadDeployment(env,{hosted:true}).publicConfig.googleSignIn,true);
  const {server}=await createJustUsServer({env:{...env,JUSTUS_ALLOW_SIGNUP:"false"},hosted:true,fetcher:async url=>{
-  if(url.endsWith('ju20_release_ready'))return Response.json(true);
+  if(url.endsWith('ju21_release_ready'))return Response.json(true);
   throw Error('Unexpected '+url);
  }});
  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());

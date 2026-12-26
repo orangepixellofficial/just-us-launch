@@ -55,8 +55,8 @@ export async function checkDatabaseReady(env,settings,fetcher=fetch){
  const key=env.JUSTUS_SERVER_SECRET||env.SUPABASE_SERVICE_ROLE_KEY;
  const headers={apikey:key,'Content-Type':'application/json'};
  if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
- const check=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju20_release_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
- if(!check.ok||await check.json()!==true)throw Error('Install and verify database/28-device-encryption.sql on the reviewed schema before hosted startup.');
+ const check=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju21_release_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
+ if(!check.ok||await check.json()!==true)throw Error('Install and verify database/30-standard-private-chat.sql on the reviewed schema before hosted startup.');
  if(settings.legalConfig.paymentsEnabled){
   const payment=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju20_payments_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
   if(!payment.ok||await payment.json()!==true)throw Error('Payment collection is disabled in the database. Do not advertise or collect money until it is verified and enabled.');

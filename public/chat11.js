@@ -44,9 +44,43 @@ function iconButton(name,label,fn,cls='ju-soft',withText=false){return paintIcon
 export function formatCallElapsed(acceptedAt,now=Date.now()){
  const start=Date.parse(acceptedAt||'');
  if(!Number.isFinite(start)||!Number.isFinite(now)||start>now)return '';
- const secs=Math.floor((now-start)/1000),hours=Math.floor(secs/3600);
+ return formatDuration(now-start);
+}
+function formatDuration(milliseconds){
+ const secs=Math.floor(Math.max(0,milliseconds)/1000),hours=Math.floor(secs/3600);
  const mins=Math.floor(secs/60)%60,seconds=secs%60;
  return (hours?String(hours)+':':'')+String(mins).padStart(2,'0')+':'+String(seconds).padStart(2,'0');
+}
+// Local connected duration uses a monotonic clock, not the machine's wall
+// clock compared with a server timestamp. A reconnect keeps the same duration.
+export function createCallClock({clock=()=>performance.now()}={}){
+ let started=null;
+ return {start(){if(started===null)started=clock()},read(){return started===null?'':formatDuration(clock()-started)},reset(){started=null}};
+}
+// ICE gathering can emit multiple candidates in the same event loop. Queue
+// writes so normal calls do not exhaust the per-user concurrency guard.
+export function createCallSignalQueue({send,wait=ms=>new Promise(r=>setTimeout(r,ms)),maxPending=64}){
+ let generation=0,tail=Promise.resolve(),pending=0;
+ function reset(){generation++;tail=Promise.resolve();pending=0}
+ function enqueue(id,kind,payload){
+  if(pending>=maxPending)return Promise.reject(Error('Too many pending call signals.'));
+  const own=generation;pending++;
+  const task=tail.then(async()=>{
+   for(let attempt=0;;attempt++){
+    if(own!==generation)return false;
+    try{await send(id,kind,payload);return own===generation}
+    catch(e){
+     if(own!==generation)return false;
+     // Retry only an explicit operation limit; never replay unknown outcomes.
+     if(e?.code!=='OP_RATE_LIMITED'||attempt>=2)throw e;
+     await wait(1000*(attempt+1));
+    }
+   }
+  });
+  tail=task.catch(()=>{});
+  return task.finally(()=>{if(own===generation)pending--});
+ }
+ return {enqueue,reset};
 }
 const stamp=d=>new Date(d).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 export const dayKey=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -159,7 +193,7 @@ const toBase64=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.o
 function photoBlob(file){
  return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{const scale=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?resolve(b):reject(Error('Unable to compress photo')),'image/jpeg',.77)}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};im.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Choose a supported image file.'))};im.src=url;});
 }
-export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,onPlan,onTogether,onSafety,onSecurity,onFeedback,onAccessLost}){
+export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,onPlan,onTogether,onSafety,onSecurity,onFeedback,onAccessLost,standardPrivate=false}){
  root.innerHTML='<aside class="ju-rail"><div class="ju-brand"><span class="ju-brandmark"></span><div>Just Us<small>Orange Pixel</small></div></div><div class="ju-railroom"><span class="ju-railchat"></span><div><strong>Private conversation</strong><small>Chat for two</small></div></div><nav class="ju-nav" aria-label="Chat tools"></nav><div class="ju-railfooter"><span class="ju-railplan"></span></div></aside><header class="ju-header"><div class="ju-identity"><span class="ju-avatar"></span><div><strong id="ju-name"></strong><div class="ju-header-meta"><small id="ju-presence">Connecting…</small><span class="ju-together-count" hidden><span aria-hidden="true">♡</span><span class="ju-together-days"></span></span></div></div></div><div class="ju-callbuttons"></div></header><div class="ju-notice" role="status" hidden></div><div class="ju-list" aria-label="Messages"></div><div class="ju-record" hidden></div><form class="ju-compose"><button type="button" class="ju-icon ju-photo" title="Send photo" aria-label="Send photo"></button><input type="file" accept="image/*" hidden><input class="ju-text" placeholder="Write a message…" maxlength="2000" autocomplete="off" aria-label="Message"><button type="button" title="Record voice note" class="ju-icon ju-voice" hidden aria-label="Record voice note"></button><button class="ju-send" aria-label="Send message"></button></form>';
  const $=s=>root.querySelector(s),list=$('.ju-list'),notice=$('.ju-notice'),input=$('.ju-text'),file=$('input[type=file]');
  $('#ju-name').textContent=partner;
@@ -168,7 +202,9 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
  root.classList.toggle('ju-dark',dark);
 
  const partnerInitial=Array.from(String(partner||'').trim())[0]?.toUpperCase()||'♡';$('.ju-avatar').textContent=partnerInitial;paintIcon($('.ju-photo'),'photo','Send photo');paintIcon($('.ju-voice'),'mic','Record voice note');paintIcon($('.ju-compose .ju-send'),'send','Send message');
- let syncAfter=0,syncFailures=0,lastSync=Date.now(), disposed=false, syncing=false, premium=false, readId=0, lastIncoming=0, initial=true, revision='', history=[], current=null, currentDialog=null, rec=null, recStream=null, recTimer=null, cancelled=false, recordStart=0, sending=false, callBusy=false, callPending=false, callId=null, stream=null, remote=null, pc=null, cursor=0, pendingIce=[], overlay=null, callClockTimer=null, offerSent=false;
+ let syncAfter=0,syncFailures=0,lastSync=performance.now(), disposed=false, syncing=false, premium=false, readId=0, lastIncoming=0, initial=true, revision='', history=[], current=null, currentDialog=null, rec=null, recStream=null, recTimer=null, cancelled=false, recordStart=0, sending=false, callBusy=false, callPending=false, callId=null, stream=null, remote=null, pc=null, cursor=0, pendingIce=[], overlay=null, callClockTimer=null, offerSent=false,signalErrorNotice='';
+ const callClock=createCallClock();
+ const signalQueue=createCallSignalQueue({send:(id,kind,payload)=>rpc('ju11_call_signal',{p_id:id,p_kind:kind,p_payload:payload})});
  const urls=new Map(),mediaLoads=new Set(),dialogs=new Set();
  const countBadge=$('.ju-together-count'),countText=$('.ju-together-days');
  const togetherCounter=createTogetherCounter({load:()=>rpc('ju10_together_get',{p_space:space}),paint:days=>{
@@ -242,7 +278,7 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
   const sig=JSON.stringify([messages,data.peer_read,premium]);if(sig===revision)return;revision=sig;
   const near=list.scrollHeight-list.scrollTop-list.clientHeight<120,scroll=list.scrollTop;
   const existing=new Map(Array.from(list.children).filter(n=>n.dataset.mid).map(n=>[n.dataset.mid,n]));
-  const nodes=[];if(messages.some(m=>m.legacy&&!m.deleted_at)){const legacy=el('div','ju-day','Older messages in this history may not be end-to-end encrypted.');legacy.dataset.mid='legacy-notice';nodes.push(legacy)}let previousDay='';
+  const nodes=[];if(standardPrivate){const privacy=el('div','ju-day','Private chat · New messages and media are not end-to-end encrypted.');privacy.dataset.mid='standard-notice';nodes.push(privacy)}if(!standardPrivate&&messages.some(m=>m.legacy&&!m.deleted_at)){const legacy=el('div','ju-day','Older messages in this history may not be end-to-end encrypted.');legacy.dataset.mid='legacy-notice';nodes.push(legacy)}let previousDay='';
   for(const m of messages){
    const mine=m.sender_id===userId,id=String(m.id),rev=JSON.stringify([m,mine&&Number(data.peer_read)>=Number(m.id),premium]);
    const day=new Date(m.created_at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
@@ -254,7 +290,8 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
    else if(m.media_kind){
     const container=el('div','ju-media');bubble.append(container);
     const showMedia=url=>{container.replaceChildren();const media=el(m.media_kind==='photo'?'img':'audio');media.src=url;if(m.media_kind==='photo'){media.alt='Shared photo';media.loading='lazy'}else{media.controls=true;media.preload='none'}container.append(media)};
-    if(m.media_kind==='voice'&&!premium)container.textContent='Voice note · Premium';
+    if(m.legacyLocked)container.textContent='Older encrypted attachment · Original key unavailable';
+    else if(m.media_kind==='voice'&&!premium)container.textContent='Voice note · Premium';
     else if(urls.has(id))showMedia(urls.get(id));
     else {const load=button(m.media_kind==='photo'?'View photo':'Load voice note',()=>run(async()=>{if(mediaLoads.has(id))return;mediaLoads.add(id);try{const res=await rpc('ju11_get_media',{p_id:m.id});if(!res||!mimeAllowed(res.mime))throw Error('Unsupported media');if(disposed)return;const bytes=Uint8Array.from(atob(res.data.replace(/\s/g,'')),c=>c.charCodeAt(0));const url=URL.createObjectURL(new Blob([bytes],{type:res.mime}));urls.set(id,url);showMedia(url)}finally{mediaLoads.delete(id)}},load),'ju-media-load');container.append(load)}
    }else bubble.append(el('span','ju-body',m.body));
@@ -263,13 +300,13 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
     const actions=el('div','ju-messageactions');
     if(m.reactions?.length)actions.append(el('span','ju-reactions',m.reactions.map(x=>x.emoji).join(' ')));
     actions.append(iconButton('heart','React',()=>{const d=attachDialog('React');const tray=el('div','ju-emojis');for(const emoji of ['❤️','😂','😍','👍','🥺','🔥'])tray.append(button(emoji,()=>run(async()=>{await rpc('ju11_react',{p_id:m.id,p_emoji:emoji});d.close();await sync()})));tray.append(button('Remove mine',()=>run(async()=>{await rpc('ju11_react',{p_id:m.id,p_emoji:null});d.close();await sync()})));d.append(tray)},'ju-mini'));
-    if(mine&&!m.media_kind&&!m.decryptFailed)actions.append(iconButton('edit','Edit message',()=>run(async()=>{const text=prompt('Edit message',m.body);if(!text?.trim())return;await rpc('ju9_edit',{p_id:m.id,p_body:text.trim(),p_delete:false});await sync()}),'ju-mini'));
+    if(mine&&!m.media_kind&&!m.decryptFailed&&!m.legacyEncrypted)actions.append(iconButton('edit','Edit message',()=>run(async()=>{const text=prompt('Edit message',m.body);if(!text?.trim())return;await rpc('ju9_edit',{p_id:m.id,p_body:text.trim(),p_delete:false});await sync()}),'ju-mini'));
     if(mine)actions.append(iconButton('trash','Delete message',()=>run(async()=>{if(!confirm('Delete for both people?'))return;await rpc('ju9_edit',{p_id:m.id,p_body:'',p_delete:true});await sync()}),'ju-mini'));
     wrap.append(actions)
    }
    nodes.push(wrap)
   }
-  if(!nodes.length){const empty=el('div','ju-empty');empty.append(paintIcon(el('div','ju-emptyicon'),'heart'),el('h3','','A little hello goes a long way.'),el('p','','Send your first message.'));nodes.push(empty)}
+  if(!messages.length){const empty=el('div','ju-empty');empty.append(paintIcon(el('div','ju-emptyicon'),'heart'),el('h3','','A little hello goes a long way.'),el('p','','Send your first message.'));nodes.push(empty)}
   // Move only changed nodes to preserve playback in unchanged voice notes.
   for(let i=0;i<nodes.length;i++)if(list.children[i]!==nodes[i])list.insertBefore(nodes[i],list.children[i]||null);
   while(list.children.length>nodes.length)list.lastChild.remove();
@@ -279,7 +316,7 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
   togetherCounter.tick();
   if(disposed||syncing||Date.now()<syncAfter)return;syncing=true;
   try{const data=await rpc('ju11_sync',{p_space:space,p_read_id:readId});if(disposed)return;if(!data.access){dispose();onAccessLost();return}
-   lastSync=Date.now();syncFailures=0;syncAfter=0;clearSyncError();setPremium(data.premium===true);$('#ju-presence').textContent=data.peer_online?'Online now':'Offline';$('#ju-presence').classList.toggle('ju-online',!!data.peer_online);$('.ju-railplan').textContent=premium?(plan==='trial'?'Full Premium trial':'Premium plan'):'Basic plan';history=data.history||[];render(data);void togetherCounter.refresh();
+   lastSync=performance.now();syncFailures=0;syncAfter=0;clearSyncError();setPremium(data.premium===true);$('#ju-presence').textContent=data.peer_online?'Online now':'Offline';$('#ju-presence').classList.toggle('ju-online',!!data.peer_online);$('.ju-railplan').textContent=premium?(plan==='trial'?'Full Premium trial':'Premium plan'):'Basic plan';history=data.history||[];render(data);void togetherCounter.refresh();
    const incoming=(data.messages||[]).filter(m=>m.sender_id!==userId&&!m.deleted_at);const latest=Math.max(0,...incoming.map(m=>Number(m.id)));
    if(!initial&&latest>lastIncoming&&document.hidden&&'Notification' in window&&Notification.permission==='granted'){try{new Notification('Just Us',{body:'New message',tag:'just-us-message'})}catch{}}
    initial=false;lastIncoming=Math.max(lastIncoming,latest);if(!notesOpen&&!document.hidden&&document.hasFocus()&&list.scrollHeight-list.scrollTop-list.clientHeight<120)readId=Math.max(readId,latest);
@@ -308,18 +345,19 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
  async function acquire(mode){if(!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw Error('Calls need a supported browser on HTTPS or localhost.');const s=await navigator.mediaDevices.getUserMedia({audio:true,video:mode==='video'});if(disposed){s.getTracks().forEach(t=>t.stop());throw Error('Chat closed');}return s}
  async function startCall(mode){if(!premium||current||callPending||rec||stream)throw Error('Call unavailable.');callPending=true;try{stream=await acquire(mode);callId=await rpc('ju11_call_start',{p_space:space,p_mode:mode});if(disposed){try{await rpc('ju11_call_action',{p_id:callId,p_action:'end'})}catch{}stopCall();return}current={id:callId,caller_id:userId,mode,status:'ringing'};drawCall(current);await sync()}catch(e){stopCall();throw e}finally{callPending=false}}
  async function acceptCall(c){if(callBusy)return;if(rec)throw Error('Stop your voice recording before accepting.');callBusy=true;try{stream=await acquire(c.mode);callId=c.id;await rpc('ju11_call_action',{p_id:c.id,p_action:'accept'});if(disposed){try{await rpc('ju11_call_action',{p_id:c.id,p_action:'end'})}catch{}stopCall();return}current={...c,status:'active'};drawCall(current);await sync()}catch(e){stopCall();throw e}finally{callBusy=false}}
- async function endCall(c,action='end'){if(callBusy)return;callBusy=true;try{await rpc('ju11_call_action',{p_id:c.id,p_action:action})}finally{stopCall();current=null;callBusy=false;await sync()}}
- function stopCall(){clearInterval(callClockTimer);callClockTimer=null;if(pc){pc.onicecandidate=null;pc.ontrack=null;pc.close()}pc=null;stream?.getTracks().forEach(t=>t.stop());stream=null;remote=null;callId=null;cursor=0;offerSent=false;pendingIce=[];overlay?.remove();overlay=null}
+ async function endCall(c,action='end'){if(callBusy)return;callBusy=true;try{await rpc('ju11_call_action',{p_id:c.id,p_action:action});if(notice.textContent==='Please slow down and try again.')clearError()}finally{stopCall();current=null;callBusy=false;await sync()}}
+ function clearSignalError(){if(signalErrorNotice&&notice.textContent===signalErrorNotice)clearError();signalErrorNotice=''}
+ function stopCall(){clearSignalError();signalQueue.reset();callClock.reset();clearInterval(callClockTimer);callClockTimer=null;if(pc){pc.onicecandidate=null;pc.ontrack=null;pc.close()}pc=null;stream?.getTracks().forEach(t=>t.stop());stream=null;remote=null;callId=null;cursor=0;offerSent=false;pendingIce=[];overlay?.remove();overlay=null}
  function drawCall(c){
   const key=c.id+':'+c.status;if(overlay?.dataset.key===key)return;clearInterval(callClockTimer);callClockTimer=null;overlay?.remove();
   overlay=el('section','ju-calloverlay'+(c.mode==='video'?' ju-video-call':' ju-audio-call'));overlay.dataset.key=key;root.append(overlay);if(notesOpen){lockChatNodes();updateNotesCallStatus()}
   const callBrand=el('div','ju-call-brand');const callLogo=el('img');callLogo.src='just-us-logo.webp';callLogo.alt='';callBrand.append(callLogo,el('span','','Just Us'));
   const title=el('h2','',partner),desc=el('p','ju-callstatus',c.status==='ringing'?(c.caller_id===userId?'Calling…':'Incoming '+c.mode+' call'):'Connecting…');
   const avatar=el('div','ju-callheart',partnerInitial);avatar.setAttribute('aria-hidden','true');
-  const clock=el('p','ju-call-clock');clock.setAttribute('aria-label','Elapsed time since call accepted');clock.hidden=true;
+  const clock=el('p','ju-call-clock');clock.setAttribute('aria-label','Elapsed time since call connected');clock.hidden=true;
   overlay.append(callBrand,avatar,title,desc,clock);
   if(c.status==='active'){
-   const tick=()=>{const elapsed=formatCallElapsed(current?.accepted_at);clock.hidden=pc?.connectionState!=='connected'||!elapsed;if(!clock.hidden)clock.textContent=elapsed;};
+   const tick=()=>{if(pc?.connectionState==='connected')callClock.start();const elapsed=callClock.read();clock.hidden=pc?.connectionState!=='connected'||!elapsed;if(!clock.hidden)clock.textContent=elapsed;};
    tick();callClockTimer=setInterval(tick,1000);
   }
   let activeTools=null;
@@ -329,7 +367,7 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
   }
   const actions=activeTools||el('div','ju-calltools');if(c.status==='ringing'&&c.caller_id!==userId){actions.append(iconButton('phone','Accept',()=>run(()=>acceptCall(c)),'ju-accept',true),iconButton('hangup','Decline',()=>run(()=>endCall(c,'decline')),'ju-end',true))}else actions.append(iconButton('hangup','End call',()=>run(()=>endCall(c)),'ju-end',true));if(!activeTools)overlay.append(actions);
  }
- async function signal(kind,payload){if(callId&&!disposed)await rpc('ju11_call_signal',{p_id:callId,p_kind:kind,p_payload:payload})}
+ async function signal(kind,payload){return callId&&!disposed?signalQueue.enqueue(callId,kind,payload):false}
  async function updateCall(c){
   if(callBusy||callPending)return;if(!c){if(current||stream){stopCall();current=null}return}
   if(current&&current.id!==c.id)stopCall();
@@ -339,14 +377,14 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
   if(!pc){
    const config=window.JUST_US_CONFIG||{},connection=new RTCPeerConnection({iceServers:config.iceServers||[{urls:'stun:stun.l.google.com:19302'}]});pc=connection;
    stream.getTracks().forEach(t=>connection.addTrack(t,stream));
-   connection.onicecandidate=e=>{if(e.candidate&&pc===connection)signal('ice',e.candidate.toJSON()).catch(showError)};
+   connection.onicecandidate=e=>{if(e.candidate&&pc===connection)signal('ice',e.candidate.toJSON()).catch(err=>{if(!disposed&&pc===connection&&!(connection.connectionState==='connected'&&err?.code==='OP_RATE_LIMITED')){signalErrorNotice=err?.message||String(err);showError(err)}})};
    connection.ontrack=e=>{if(pc!==connection)return;remote=e.streams[0]||remote||new MediaStream();if(!e.streams[0])remote.addTrack(e.track);const v=overlay?.querySelector('.ju-remote');if(v){v.srcObject=remote;v.play().catch(()=>{const status=overlay?.querySelector('.ju-callstatus');if(status)status.textContent='Tap Play sound to hear your partner.'})}};
-   connection.onconnectionstatechange=()=>{if(pc!==connection)return;const s=overlay?.querySelector('.ju-callstatus');if(s)s.textContent=({connected:'Connected',connecting:'Connecting…',disconnected:'Connection interrupted',failed:'Connection failed · try another network',closed:'Call ended'})[connection.connectionState]||'Connecting…'};
+   connection.onconnectionstatechange=()=>{if(pc!==connection)return;if(connection.connectionState==='connected'){callClock.start();clearSignalError()}const s=overlay?.querySelector('.ju-callstatus');if(s)s.textContent=({connected:'Connected',connecting:'Connecting…',disconnected:'Connection interrupted',failed:'Connection failed · try another network',closed:'Call ended'})[connection.connectionState]||'Connecting…'};
   }
-  if(c.caller_id===userId&&!offerSent){await pc.setLocalDescription(await pc.createOffer());await signal('offer',pc.localDescription.toJSON());offerSent=true}
+  if(c.caller_id===userId&&!offerSent){const connection=pc;await connection.setLocalDescription(await connection.createOffer());if(pc!==connection||callId!==c.id)return;if(!await signal('offer',connection.localDescription.toJSON())||pc!==connection)return;offerSent=true}
   const events=await rpc('ju11_call_signals',{p_id:c.id,p_after:cursor});if(disposed||!pc||callId!==c.id)return;
   for(const event of events||[]){
-   if(event.kind==='offer'&&c.caller_id!==userId){await pc.setRemoteDescription(event.payload);await pc.setLocalDescription(await pc.createAnswer());await signal('answer',pc.localDescription.toJSON())}
+   if(event.kind==='offer'&&c.caller_id!==userId){const connection=pc;await connection.setRemoteDescription(event.payload);await connection.setLocalDescription(await connection.createAnswer());if(pc!==connection||callId!==c.id||!await signal('answer',connection.localDescription.toJSON())||pc!==connection)return}
    else if(event.kind==='answer'&&c.caller_id===userId){if(!pc.remoteDescription)await pc.setRemoteDescription(event.payload)}
    else if(event.kind==='ice'){if(pc.remoteDescription)await pc.addIceCandidate(event.payload);else pendingIce.push(event.payload)}
    if(pc.remoteDescription&&pendingIce.length){for(const candidate of pendingIce)await pc.addIceCandidate(candidate);pendingIce=[]}
@@ -354,5 +392,5 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
   }
  }
  function dispose(){if(disposed)return;disposed=true;togetherCounter.dispose();clearInterval(interval);clearInterval(recTimer);cancelled=true;if(rec&&rec.state!=='inactive')rec.stop();recStream?.getTracks().forEach(t=>t.stop());if(current)rpc('ju11_call_action',{p_id:current.id,p_action:'end'}).catch(()=>{});stopCall();for(const u of urls.values())URL.revokeObjectURL(u);urls.clear();for(const d of dialogs)d.remove();document.removeEventListener('visibilitychange',sync);root.removeEventListener('keydown',handleNotesEscape);notesPanel.remove();notesToggle.remove();for(const [node,wasInert] of inertBefore){if(node.isConnected)node.inert=wasInert}inertBefore.clear();root.classList.remove('ju-notes-open')}
- const interval=setInterval(()=>{if(stream&&Date.now()-lastSync>15000){stopCall();current=null;updateNotesCallStatus();showError('Call stopped because the server could not confirm access.')}sync()},2600);document.addEventListener('visibilitychange',sync);sync();return dispose;
+ const interval=setInterval(()=>{if(stream&&performance.now()-lastSync>15000){stopCall();current=null;updateNotesCallStatus();showError('Call stopped because the server could not confirm access.')}sync()},2600);document.addEventListener('visibilitychange',sync);sync();return dispose;
 }

@@ -1,0 +1,20 @@
+JUST US 20.1 STANDARD PRIVATE CHAT
+Node v24.24.0; npm test
+Tests: 119
+Pass: 119
+Fail: 0
+Cancelled: 0
+Skipped: 0
+Todo: 0
+
+Coverage includes previous 113 checks plus standard send/edit/media routing,
+old ciphertext marker and media preservation, optional saved key reads,
+blocked device storage tolerance, additive consent/migration assertions,
+and authenticated session bridge forwarding.
+
+Browser smoke script updated for consent, two phone contexts, normal chat,
+reload and fresh browser, preservation of locked encrypted history.
+Attempted with Playwright and /usr/bin/chromium. Launcher exists but actual
+/usr/lib/chromium/chromium missing. Browser test therefore not completed.
+No live DB migration or live service redeployment performed.
+Staging SQL execution and authenticated authorization testing are pending.
