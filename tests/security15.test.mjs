@@ -66,7 +66,7 @@ test('password update without proof is rejected and raw SQL errors hidden',async
  const a=await x.h(req('/api/session',{action:'adopt',access_token:token('alice'),refresh_token:'mock'}));assert.equal(a.status,400);
 });
 test('Hosted startup fails closed without database security migration',async()=>{
- await assert.rejects(createJustUsServer({env,hosted:true,fetcher:async()=>response(false)}),/Install and verify/);
+ await assert.rejects(createJustUsServer({env:{...env,JUSTUS_PASSWORD_PEPPER:"p".repeat(32)},hosted:true,fetcher:async()=>response(false)}),/Install and verify/);
 });
 test('database migration statically includes critical boundaries; SQL execution requires staging',async()=>{
  const sql=await readFile(new URL('../database/17-security-hardening.sql',import.meta.url),'utf8');

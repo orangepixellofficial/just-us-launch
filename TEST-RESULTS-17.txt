@@ -1,0 +1,10 @@
+Just Us 17.0 release candidate — local verification
+Node v24.24.0; npm test: 92 passed, 0 failed.
+Existing tests were retained except updated assertions for intentional replacement
+of beta wording and hosted migration readiness. New tests exercise UPI pricing,
+reference validation, configuration gating, room-key exchange, AES-GCM text and
+media round trips, wrong-key and tamper rejection, content RPC wrapping and SQL
+source constraints. SQL assertions are static, NOT a real PostgreSQL execution.
+No real bank transfer, Supabase request, production account or deployment was used.
+Live staging, mobile/device testing, database migration/access control testing,
+independent cryptographic review and Indian legal review remain required.

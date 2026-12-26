@@ -1,0 +1,7 @@
+Just Us 17.1 — affordable plans
+npm test: 93 passed, 0 failed.
+New coverage checks ₹49 Basic and ₹99 Premium UPI links, displayed pricing,
+database-controlled quote checks, historical payment amount preservation, and
+retirement of the old checkout RPC.
+SQL checks are source/shape checks, not database execution. No live payment,
+production database change, or remote deployment was performed.

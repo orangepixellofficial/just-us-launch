@@ -1,0 +1,39 @@
+JUST US 17.3 — THEME STUDIO
+Orange Pixel | Cloudflare update
+
+EXISTING WORKING 17.2 INSTALLATION
+This is an appearance-only update. Keep your current Cloudflare Worker
+name (just-us-staging), existing Durable Object binding and all existing
+secrets and environment variables. Do not create a new Worker, reset your
+Supabase database, or rerun SQL migrations 24 or 26 if already installed.
+This update requires no additional Supabase migration, keys or credentials.
+Keep a copy of your previous working 17.2 project and database backup.
+
+1. Extract this ZIP to a new folder. Open the folder containing package.json
+   in VS Code and open its PowerShell terminal.
+2. Run: npm ci --include=dev
+3. Run: npm test
+   Optional local Cloudflare dry run and integration tests: npm run cf:test
+4. Check that wrangler.jsonc names the same existing Worker, preserving any
+   previously configured custom routes/domains and environment settings.
+   Then run: npm run cf:deploy
+5. Open your existing Worker website and /readyz. Open /api/theme and check
+   that the first deployment reports {"theme":"classic"}.
+   If you previously chose Christmas, the existing setting is preserved.
+6. Sign in at /admin with your usual approved operator credentials and MFA.
+   In the sidebar, open Site appearance. Original stays selected by default.
+   Preview the Christmas Edition card without publishing any change.
+   When ready, select Christmas Edition, click Apply site theme, and confirm.
+   To restore the current design, select Original, apply and confirm.
+   Customers see changes on the next full page load or on a later tab return
+   (the site checks after 60 seconds have passed since its last theme read).
+   Existing light/dark choices are independent.
+
+The Christmas palette uses forest green, champagne gold, winter ivory
+and subtle seasonal elements on the existing layout. It changes appearance
+only: no new offer or discount, no subscription changes, no changes to
+account, calling or encryption logic. Legal pages retain their own design.
+
+Cloudflare stores the chosen theme in the existing durable SQLite state.
+Local Node previews use in-memory state and revert to Original on restart.
+Only the authorized, MFA-approved administrator may publish a theme.

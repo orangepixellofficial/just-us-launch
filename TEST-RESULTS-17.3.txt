@@ -1,0 +1,20 @@
+JUST US 17.3 — THEME STUDIO
+Local validation, 23 December 2026
+
+PASS: 95/95 Node tests (93 previous regression tests, 2 appearance tests).
+PASS: Wrangler deployment dry run, preserving the existing binding.
+PASS: 1 Cloudflare integration test, multiple assertions:
+  Public default appearance while the database is unavailable.
+  Unauthenticated, AAL1, unapproved MFA and non-admin updates denied.
+  Mismatched user identity, origin and invalid theme denied.
+  Approved operator can switch to Christmas.
+  Selected appearance and existing rate limits survive runtime restart.
+  Approved operator can switch back to Original.
+  Existing routes and assets served with existing security protections.
+
+The above tests use local/mocked upstream services, not the live database.
+Main foreground/background text and button colors passed 4.5:1 checks.
+Full visual/device verification was not completed: the local browser
+executable is unavailable. After your deployment, check the preview cards,
+Christmas landing/login/chat, mobile layout and both light/dark modes.
+No production deployment, theme change or database migration was performed.

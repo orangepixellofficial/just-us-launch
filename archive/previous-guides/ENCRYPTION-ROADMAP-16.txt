@@ -1,0 +1,21 @@
+JUST US — PARTNER-HELD KEY PRIVACY (planned, not implemented in 12.8)
+Requirement: only the two participants hold chat decryption keys; neither
+Supabase nor Orange Pixel should receive plaintext keys or recovery codes.
+Use a well-reviewed browser-compatible protocol/library and independent
+security review, not an improvised encryption algorithm.
+Design and test authenticated device enrollment and mutual key verification,
+per-message authenticated encryption, key rotation and device revocation,
+plus high-entropy partner-managed recovery codes that wrap device keys
+locally. Password reset must not silently recover decryption keys.
+Text, photos and voice notes need ciphertext-only transport and storage.
+Encrypting chat text alone does not encrypt metadata, habits, relationship
+dates, reports, or the old message archive. Calls need a separate threat
+model for WebRTC transport and signaling integrity. Existing plaintext
+records must be clearly labeled as legacy until a consented migration
+or deletion/retention decision; backups may also retain old plaintext.
+Loss of all trusted devices and recovery keys can make messages unrecoverable.
+Need HTTPS production deployment, strict content security policy and a
+trusted update path; browser JavaScript supplied by a compromised host
+can defeat application encryption. Verify with two devices, tampered
+ciphertexts, wrong keys, account recovery, lost devices, and revoked devices
+before claiming E2EE. No new encryption is enabled by the admin update.

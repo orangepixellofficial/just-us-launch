@@ -1,5 +1,5 @@
 JUST US 15.0 — SECURITY EDITION
-Orange Pixel | Invitation-only 10-day full-feature beta | Node 22+
+Orange Pixel | Invitation-only 2-day full-feature beta | Node 22+
 ================================================================
 This is a security upgrade to 14.0. It preserves the existing yellow
 design, chat, calls, media, reactions, habits, together counter, reviews

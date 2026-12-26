@@ -5,16 +5,16 @@ import {createHash} from 'node:crypto';
 import {makeAuthHandler} from './auth.mjs';
 import {makeSessionBridge} from './session.mjs';
 import {clientSource} from './limits.mjs';
-import {loadDeployment} from './deployment.mjs';
+import {loadDeployment,checkHostedRelease,checkDatabaseReady} from './deployment.mjs';
 const base=fileURLToPath(new URL('../public/',import.meta.url));
-const allowed=new Map([['/','index.html'],['/admin','index.html'],['/buyer','index.html'],['/privacy','privacy.html'],...['index.html','app.js','password-policy.js','config.js','beta.css','chat11.js','chat11.css','aurora.css','just-us-logo.webp','orange-pixel.webp','icon.svg','study.html','reader.html','privacy.html'].map(x=>['/'+x,x])]);
+const allowed=new Map([['/','index.html'],['/admin','index.html'],['/buyer','index.html'],['/privacy','privacy.html'],['/terms','terms.html'],['/grievance','grievance.html'],...['index.html','app.js','password-policy.js','payments.js','room-crypto.js','legal-contact.js','terms.html','grievance.html','config.js','beta.css','chat11.js','chat11.css','aurora.css','seasonal.css','just-us-logo.webp','orange-pixel.webp','icon.svg','study.html','reader.html','privacy.html'].map(x=>['/'+x,x])]);
 // Only the included study resources are served; never expose the project directory.
 for(const chapter of ['ray-optics','integrals']){
  allowed.set('/library/'+chapter+'.pdf','library/'+chapter+'.pdf');
  for(let i=1;i<=17;i++){const f='library/'+chapter+'-'+String(i).padStart(2,'0')+'.png';allowed.set('/'+f,f)}
 }
 const mime={pdf:'application/pdf',png:'image/png',webp:'image/webp',html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8',svg:'image/svg+xml'};
-const apiPaths=new Set(['/api/chat-auth','/api/session','/api/session/logout','/api/session/password','/api/session/mfa','/api/session/google-callback','/api/accounts','/api/rpc']);
+const apiPaths=new Set(['/api/chat-auth','/api/session','/api/session/google-callback','/api/session/logout','/api/session/password','/api/session/mfa','/api/accounts','/api/rpc','/api/theme']);
 const inlineScriptHashes=async()=>{
  const hashes=new Set();
  for(const file of ['index.html','privacy.html','study.html','reader.html']){
@@ -25,14 +25,7 @@ const inlineScriptHashes=async()=>{
 };
 export async function createJustUsServer({env=process.env,hosted=false,fetcher=fetch}={}){
  const settings=loadDeployment(env,{hosted});
- if(hosted){
-  const key=env.JUSTUS_SERVER_SECRET||env.SUPABASE_SERVICE_ROLE_KEY;
-  const headers={apikey:key,'Content-Type':'application/json'};
-  if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
-  const check=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju17_registration_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
-  if(!check.ok||await check.json()!==true)throw Error('Install and verify database/22-public-buyer-registration.sql before hosted startup.');
-  if((env.JUSTUS_PASSWORD_PEPPER||'').length<32)throw Error('Configure the stable JUSTUS_PASSWORD_PEPPER environment secret before hosted startup.');
- }
+ if(hosted){checkHostedRelease(env,settings);await checkDatabaseReady(env,settings,fetcher)}
  const {origins,minPasswordLength}=settings;
  const login=makeSessionBridge({env,fetcher,origins,hosted,minPasswordLength,login:makeAuthHandler({env,fetcher,origins,hosted,minPasswordLength})});
  const hosts=new Set([...origins].map(o=>new URL(o).host));
@@ -89,7 +82,7 @@ export async function createJustUsServer({env=process.env,hosted=false,fetcher=f
    else if(file==='privacy.html'&&hosted){
     content=await readFile(base+file,'utf8');
     content=content.replace('Supabase provides authentication and database services.','Supabase provides authentication and database services. Our web hosting provider processes requests and technical information needed to serve Just Us.');
-    if(settings.supportEmail)content=content.replace('A dedicated public support email for privacy requests, including requests from people without active accounts, will be added before wider release beyond the public testing beta.','For privacy requests, including if you do not have an active account, contact <a href="mailto:'+settings.supportEmail+'">'+settings.supportEmail+'</a>.');
+    if(settings.supportEmail)content=content.replace('For privacy or deletion requests, including from people without active accounts, use the <a href="/grievance">Grievance &amp; Legal Support</a> contact.','For privacy requests, including if you do not have an active account, contact <a href="mailto:'+settings.supportEmail+'">'+settings.supportEmail+'</a>.');
    }else content=req.method==='HEAD'?undefined:await readFile(base+file);
    return send(200,content,{'Content-Type':mime[file.split('.').pop()]});
   }catch{if(!res.headersSent)send(500,'Service temporarily unavailable');else res.destroy()}
@@ -102,7 +95,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const hosted=process.argv.includes('--hosted');
   const {server,settings}=await createJustUsServer({hosted});
-  server.listen(settings.port,settings.host,()=>console.log('Just Us 16.2 '+(hosted?'hosted beta':'local beta')+': '+settings.origin));
+  server.listen(settings.port,settings.host,()=>console.log('Just Us 17.4 '+(hosted?'hosted':'local')+': '+settings.origin));
   for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),10000).unref()});
  }catch(e){console.error('Just Us configuration error:',e.message);process.exitCode=1}
 }

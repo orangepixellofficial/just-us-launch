@@ -1,4 +1,4 @@
-import {loginLimiter} from './limits.mjs';
+import {loginLimiter,windowLimiter} from './limits.mjs';
 import {LOCAL_ORIGINS,originAllowed} from './deployment.mjs';
 import {verifyPassword} from './credentials.mjs';
 
@@ -17,8 +17,8 @@ async function read(request){
  const reader=request.body.getReader(),chunks=[];let size=0;
  try{for(;;){const{done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>8192){await reader.cancel();return null}chunks.push(value)}return JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{return null}finally{reader.releaseLock()}
 }
-export function makeAuthHandler({env=process.env,fetcher=fetch,now=Date.now,origins=LOCAL_ORIGINS,hosted=false}={}){
- const allow=loginLimiter(now);
+export function makeAuthHandler({env=process.env,fetcher=fetch,now=Date.now,origins=LOCAL_ORIGINS,hosted=false,makeWindow=windowLimiter}={}){
+ const allow=loginLimiter(now,makeWindow,"username");
  let active=0;
  async function upstream(c,path,body,priv=false,method='POST'){
   const key=priv?c.key:c.pub,headers={apikey:key,'Content-Type':'application/json'};

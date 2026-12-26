@@ -58,7 +58,7 @@ For new installations only, follow the original setup below.
 JUST US 11 — FULL TRIAL CHAT (LOCAL BETA)
 ========================================
 Your existing accounts, trial dates, username/password setup, and chat records
-are preserved. The 10-day FREE trial unlocks every implemented chat feature.
+are preserved. The 2-day FREE trial unlocks every implemented chat feature.
 Basic: ₹99/30 days (planned), text, photo, reactions, read receipts, online status.
 Premium: ₹199/30 days (planned), Basic + voice notes, audio/video calls,
 shared habits, anniversary and goal. No real payments or automatic renewal.

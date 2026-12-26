@@ -20,7 +20,7 @@ test('policy is readable without login, has working section anchors and states a
  assert.match(policy,/not end-to-end encrypted/);
  assert.match(policy,/does not automatically erase/);
  assert.match(policy,/Send feedback/);
- assert.match(policy,/dedicated public support email/);
+ assert.match(policy,/Grievance &amp; Legal Support/);
  assert.doesNotMatch(policy,/supabase-js|src="app\.js"|mailto:/);
  const ids=new Set([...policy.matchAll(/id="([^"]+)"/g)].map(m=>m[1]));
  for(const m of policy.matchAll(/href="#([^"]+)"/g))assert.ok(ids.has(m[1]),m[1]);

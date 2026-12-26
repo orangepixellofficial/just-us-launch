@@ -1,109 +1,60 @@
-JUST US 16.2 - FAST BUYER VERIFICATION (GOOGLE SIGN-IN)
-Orange Pixel | PATCH FOR THE EXISTING 16.1 GITHUB REPOSITORY
-=========================================================
+JUST US 17.4 — RENDER RECOVERY BUILD
+Based on 17.3 Theme Studio, not the incompatible plaintext 19.1 build.
+Preserves room-key encryption, existing account hashing, admin MFA, two-day
+trial, INR 49/99 plans, and the available Classic/Christmas selector.
+Google PKCE buyer authentication is ported from 19.1, with optional email OTP.
+No Supabase migration introduced, no changes to your production data.
 
-WHAT CHANGED
-- When the operator enables JUSTUS_GOOGLE_SIGNIN, buyer registration
-  offers Continue with Google first and email OTP as an alternative.
-- Google sign-in uses server-side PKCE and a short-lived, one-use browser
-  attempt cookie. No provider tokens or code verifier are exposed to the
-  page. Google credentials are held by Google/Supabase, not Just Us.
-- Verified Gmail and verified Google Workspace identities (when the
-  identity includes the matching hosted domain) can verify ownership.
-  Other addresses can still use the existing email OTP flow.
-- Existing buyers can continue or optionally recover their chat
-  password. Partners still use permanent buyer-selected credentials.
-- The 16.1 service-only enrollment policy remains enforced. Google
-  never approves paid access, partner accounts or operators.
-- The restored call stability improvements remain unchanged.
-- Existing registration and privacy/terms/adult consent still apply.
-
-NO NEW SQL MIGRATION. You must already have 16.1 installed and migration
-22 / verification 23 successfully run. This is not a standalone app.
-No private .env or Google client secret is included.
-
-1 - CONFIGURE GOOGLE ONCE
-a. In Supabase Authentication > Sign In / Providers > Google, locate
-   the project's OAuth callback URI. It should be
-   https://xpqtenebdrhbgjdhydjw.supabase.co/auth/v1/callback
-   Confirm this in YOUR dashboard; use that exact callback.
-b. In https://console.cloud.google.com/ create/select a project for
-   Orange Pixel. In Google Auth Platform, configure branding,
-   audience (External), support email and developer contact.
-   Set up the OAuth consent screen, using the real app information
-   and privacy policy. Request only openid, email and profile scopes.
-c. In Google Auth Platform > Clients > Create client, choose Web
-   application. Authorized JavaScript origins: https://justus.qd.je
-   Authorized redirect URIs: the Supabase callback from step a.
-   Create. Copy Client ID and Client Secret into Supabase Google
-   provider settings privately; never paste the secret into chat,
-   GitHub, a ZIP, public config or a Render public variable.
-   Enable Google provider. Leave nonce/security checks enabled.
-d. In Supabase Authentication > URL Configuration, add this exact
-   Redirect URL: https://justus.qd.je/api/session/google-callback
-   Do not use a broad wildcard. Keep Site URL as your actual website.
-e. In Google's Audience section, use test users for the first test.
-   To invite public Google users, follow Google Auth Platform's
-   publishing and any brand/domain verification requirements; testing
-   mode may restrict sign-in. Approval is not guaranteed or instant.
-   Official setup guide:
-   https://supabase.com/docs/guides/auth/social-sign-in/auth-google
-
-2 - PATCH GITHUB (Windows)
-Extract Just-Us-16.2-Google-Verification-Patch.zip in Downloads.
-Copy CONTENTS of its inner folder with package.json into
-C:\Users\Admin\Downloads\just-us-launch. Replace files when asked.
-Do not remove other files, .git, .env or node_modules.
-Run PowerShell in the existing repository:
-  cd "$HOME\Downloads\just-us-launch"
-  Get-Content package.json
-  npm test
-  git status --short
-Expected: version 16.2.0 and 99 tests passing if the 16.1 call
-regression fix and all tests were committed as instructed.
-Stage only these patch files:
-  git add -- .env.example package.json START-HERE.txt TEST-RESULTS-16.2.txt public/app.js public/privacy.html server/deployment.mjs server/local.mjs server/session.mjs tests/google-verification.test.mjs
-  git diff --cached --stat
-  git commit -m "Just Us 16.2 Google Buyer Verification"
-  git push origin main
-Never stage the private .env or OAuth credentials.
-
-3 - RENDER
-Deploy the latest commit on the existing Render service and verify
-the startup log says Just Us 16.2 hosted beta.
-Only after Google and its redirect URLs are configured, add
-  JUSTUS_GOOGLE_SIGNIN=true
-to the Render service Environment, save and redeploy.
-Keep JUSTUS_ALLOW_SIGNUP=true if public testing is intended; if false,
-the application only permits already-approved buyers to finish Google
-sign-in (Supabase may still create an unapproved Auth-only identity).
-Keep the existing stable password pepper, Supabase credentials,
-support email and SMTP values unchanged.
-Set JUSTUS_GOOGLE_SIGNIN=false to hide/disable Google's flow.
-Do not enable public launch before completing this live checklist.
-
-4 - LIVE CHECKLIST
-- Open https://justus.qd.je/buyer in an incognito browser.
-- Confirm Continue with Google and the public beta disclaimer appear.
-- Choose a permitted new Gmail test account. Google should direct back
-  to Just Us; no email OTP should be necessary.
-- Buyer completes consent, username/password, trial or approved plan,
-  and partner's permanent account. Verify both chat logins work.
-- Verify returning buyer can continue without resetting password.
-- Try a blocked or removed account only if you control it; confirm the
-  application refuses it and no new trial or paid plan is granted.
-- Check existing chat history and audio/video calls with both accounts.
-- If the server restarts mid-flow or the browser blocks cookies, restart
-  Google verification; pending attempts expire after ten minutes.
-- If Google refuses public users, check Audience/publishing,
-  Google provider status and the exact Redirect URL; do not bypass
-  Google security checks. For non-Google/non-authoritative addresses
-  use OTP. Google OAuth bypasses email delivery but not all auth quotas.
-
-LIMITATIONS
-The tests use simulated Auth responses, not a real Google sign-in or
-deployed browser. Real Google setup/mode/brand requirements must be
-completed on your account. Email OTP fallback still depends on SMTP
-and Supabase limits. Existing public testing/legal/privacy/security
-limitations remain: review retention, support and applicable law; do
-not collect sensitive/intimate content or promise end-to-end encryption.
+1. Existing Render service: just-us-launch; source GitHub repo:
+   orangepixellofficial/just-us-launch, branch main, automatic deploy enabled.
+   Current live commit observed: 83efe9df257de8297575d2bf9d77191f0f171404.
+   Make a backup of the current project and note the current deploy.
+   Do NOT git init the extracted ZIP or force push to main.
+   Clone the existing repository or use the existing local repo; on a repair
+   branch copy the extracted source into it (not .env, not .git, not node_modules).
+   Carefully review the diff. Do not remove GitHub-specific files inadvertently.
+   Keep the branch separate until all deployment prerequisites are verified.
+2. Existing Supabase project: verify current schema READ ONLY. The v17.3
+   database/24-official-release.sql and 26-affordable-plans.sql are distinct
+   from similarly numbered v19.1 SQL files. Never rerun blindly. Run:
+   SELECT to_regprocedure('public.ju19_price_ready()');
+   If the function exists, SELECT public.ju19_price_ready();
+   Also inspect that ju9_send enforces encrypted payloads.
+   If missing or false, obtain backup and review schema differences before
+   applying anything. Do not drop tables or weaken encryption. 
+3. In Render Environment, keep existing SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
+   JUSTUS_SERVER_SECRET (or legacy SUPABASE_SERVICE_ROLE_KEY),
+   JUSTUS_PASSWORD_PEPPER (original value, not a new one), and existing
+   admin enrollment token. Never commit these values or .env.
+   Set JUSTUS_LOCAL_ENABLED=true. Keep JUSTUS_UPI_ENABLED=false unless
+   the existing payment and release requirements are met.
+   Keep JUSTUS_ALLOW_SIGNUP=false until the public release legal requirements
+   are confirmed. The existing hosted readiness checks enforce this.
+   Set JUSTUS_GOOGLE_SIGNIN=true after enabling Google provider in Supabase.
+   JUSTUS_EMAIL_OTP_ENABLED=false disables Just Us email verification codes.
+   Supabase Auth URL configuration needs the exact callback permitted:
+   https://YOUR_ACTUAL_PUBLIC_HOST/api/session/google-callback
+   Google provider also needs the Supabase OAuth callback shown in its settings.
+   Google itself can still require account security checks.
+   JUSTUS_PUBLIC_ORIGIN must match the actual HTTPS domain exactly;
+   if unset, Render's RENDER_EXTERNAL_URL is used.
+   Password pepper was shared in chat earlier: plan a secure rotation/recovery
+   later; do not rotate blindly as short-password accounts could lose access.
+4. Build command: npm ci; start command: npm start. Node 22+.
+   Recommended health check: /healthz. The server validates its configuration
+   and existing database readiness before listening. npm run check-env checks
+   readiness read-only using present env vars; it does not start the server.
+   npm test runs offline mocks and static analysis; 107/107 passed here.
+5. Once schema and provider configuration are verified, merge reviewed repair
+   into main. Render auto-deploys. Confirm deploy status is live before testing.
+   Verify existing login, Google signup/recovery, short password setup,
+   buyer+partner consent/trial, encrypted chat, photo/voice, calls and admin.
+   Existing room keys must be retained by the two partners.
+   If an issue occurs, stop and inspect logs; do not repeat failed sends
+   blindly (delivery may have succeeded). Rollback is only safe if the older
+   build remains compatible with the database schema.
+6. Limitations: Real provider and live database verification are still pending.
+   The theme selector is in-memory on Render; restart resets to Classic.
+   Browser alerts are existing while page stays open; closed-app push is not
+   implemented. No claim that mobile notification or WebRTC calls were fixed.
+   19.1-only relationship/scheduling/future seasonal themes are not merged.

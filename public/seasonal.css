@@ -1,0 +1,91 @@
+/* 17.3 Theme studio — the existing Original palette is untouched.
+   Seasonal styles are active only when the server-selected attribute exists. */
+.seasonal-greeting{display:none}
+
+/* Christmas Edition: quiet forest, champagne and winter ivory. */
+:root[data-appearance="christmas"]{
+ --bg:#f8f4ea;--paper:#fffdf7;--ink:#172d27;--muted:#58655c;--line:#deded1;
+ --rose:#174c3a;--rose-dark:#174c3a;--soft:#e8eee4;--green:#1d674d;
+ --surface-2:#f0f1e7;--accent:#765427;--pink:#b49256;--glow:#c9a35d;
+ --error:#9b2d40;--accent-text:#255a43;--brand-gradient:#1e513f;--on-primary:#fffdf1;
+ --mine:#d9e8d9;--mine-ink:#15372a;--shadow:0 16px 44px #3a4d2b12;
+ scrollbar-color:#b6bfac transparent;
+}
+:root[data-appearance="christmas"][data-theme="dark"]{
+ --bg:#10251f;--paper:#183029;--ink:#f5f1e5;--muted:#b8c9bc;--line:#375048;
+ --rose:#f4d898;--rose-dark:#f4d898;--soft:#264237;--green:#a7dcba;
+ --surface-2:#203a30;--accent:#f1cf88;--pink:#c5a66c;--glow:#f1cf88;
+ --error:#ffb7bf;--accent-text:#f3d798;--brand-gradient:#e9ca89;--on-primary:#112f25;
+ --mine:#305743;--mine-ink:#fff9e9;--shadow:0 16px 44px #0003;
+ scrollbar-color:#607468 transparent;
+}
+/* The holiday detail lives in existing surfaces, never over conversation content. */
+:root[data-appearance="christmas"] .seasonal-greeting{
+ display:inline-flex;align-items:center;gap:8px;color:var(--accent);font-size:.83rem;
+ font-weight:750;letter-spacing:.025em;line-height:1.45;margin:1px 0 9px
+}
+:root[data-appearance="christmas"] .seasonal-greeting span{font-size:1.18rem;line-height:1}
+:root[data-appearance="christmas"] .aurora-nav{border-bottom:1px solid var(--line)}
+:root[data-appearance="christmas"] .hero h1{color:var(--ink)}
+:root[data-appearance="christmas"] .visual{
+ position:relative;background-color:#163c30;
+ background-image:
+ radial-gradient(circle at 15% 16%,#f5d691b8 0 2px,transparent 3px),
+ radial-gradient(circle at 82% 20%,#f7e0aeae 0 1px,transparent 2px),
+ radial-gradient(circle at 10% 78%,#eac98591 0 1px,transparent 2px),
+ radial-gradient(circle at 88% 66%,#fff1c7a6 0 2px,transparent 3px),
+ radial-gradient(ellipse at 50% 10%,#54745c 0,transparent 60%),
+ linear-gradient(148deg,#2c5846,#10291f 80%);
+ border:1px solid #ab9a62;box-shadow:0 20px 44px #152e2426;overflow:hidden
+}
+:root[data-appearance="christmas"] .visual::before,
+:root[data-appearance="christmas"] .visual::after{
+ content:"";position:absolute;z-index:-1;border:1px solid #dfc48755;
+ border-radius:50%;width:360px;height:360px;pointer-events:none
+}
+:root[data-appearance="christmas"] .visual::before{top:-245px;left:-125px}
+:root[data-appearance="christmas"] .visual::after{bottom:-240px;right:-100px}
+:root[data-appearance="christmas"] .phone{box-shadow:0 21px 54px #07170fb0;border-color:#ad9e6f}
+:root[data-appearance="christmas"] .feature-icon{color:var(--accent-text)}
+:root[data-appearance="christmas"] .plan-card.featured{border-color:#b49256;box-shadow:0 0 0 1px #b4925624,var(--shadow)}
+:root[data-appearance="christmas"] .plan-card.featured h3{color:var(--accent)}
+:root[data-appearance="christmas"] .auth-art{background:linear-gradient(140deg,var(--surface-2),var(--soft))}
+:root[data-appearance="christmas"] .ju-header{border-bottom-color:var(--line);box-shadow:0 1px 0 #c6ab6c20}
+:root[data-appearance="christmas"] .ju-callheart{color:#e9ca89}
+:root[data-appearance="christmas"] .buyer-open-chat{color:var(--on-primary)}
+/* Do not change destructive actions, privacy notices, accessibility, layout,
+   or calling behavior. No constantly moving snow, overlay, or new network assets. */
+
+/* Theme selector, visible only in the existing approved-operator dashboard. */
+.appearance-current{display:inline-flex;align-items:center;min-height:32px;padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--soft);color:var(--ink);font-size:.78rem;font-weight:700;white-space:normal}
+.appearance-options{min-width:0;border:0;margin:0;padding:0 22px 14px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.appearance-legend{font-size:.87rem;font-weight:700;color:var(--muted);padding:7px 0 10px;grid-column:1/-1}
+.appearance-option{position:relative;display:block;min-width:0;margin:0!important;border:1px solid var(--line);border-radius:15px;overflow:hidden;background:var(--paper);cursor:pointer;line-height:1.5}
+.appearance-option:has(input:checked){border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.appearance-option:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:4px}
+.appearance-option:has(input:disabled){cursor:default;opacity:.7}
+.appearance-option input[type=radio]{position:absolute;z-index:2;top:13px;right:13px;margin:0;width:21px;height:21px;accent-color:#1e513f;cursor:pointer}
+.appearance-preview{height:146px;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;padding:15px 20px 0;overflow:hidden}
+.preview-classic{background:#f2f2f3;color:#101010}
+.preview-classic .ap-wordmark span{color:#d2a900}
+.preview-christmas{background:radial-gradient(ellipse at 30% 0,#4f7358,transparent 68%),linear-gradient(145deg,#224f3e,#102b22);color:#fff7e4}
+.preview-christmas .ap-wordmark span{color:#f0cf89}
+.ap-wordmark{font:800 1.38rem/1.4 system-ui,sans-serif;letter-spacing:-.055em}
+.ap-demo{display:flex;align-self:center;flex-direction:column;gap:7px;width:min(78%,200px);min-height:91px;padding:13px;border-radius:12px 12px 0 0;background:#fff;border:1px solid #ddd;box-shadow:0 8px 16px #1112}
+.ap-demo i{display:block;height:10px;width:73%;border-radius:20px;background:#ececee}
+.ap-demo i:nth-child(2){background:#ffe54c;align-self:flex-end;width:64%}
+.ap-demo i:nth-child(3){background:#ececee;width:52%}
+.preview-christmas .ap-demo{background:#fffaf0;border-color:#c7ab70}
+.preview-christmas .ap-demo i{background:#e8eee4}
+.preview-christmas .ap-demo i:nth-child(2){background:#b5d3b9}
+.appearance-description{display:flex;flex-direction:column;gap:4px;padding:14px 16px;line-height:1.4;color:var(--ink)}
+.appearance-description strong{font-size:1.02rem}
+.appearance-description span,.appearance-help{color:var(--muted);font-size:.82rem}
+.appearance-actions{display:flex;flex-wrap:wrap;gap:8px;padding:4px 22px 0}
+.appearance-help{padding:0 22px 20px;margin:12px 0 0}
+@media(max-width:520px){
+ .appearance-options{grid-template-columns:1fr;padding-inline:14px;gap:14px}
+ .appearance-preview{height:130px}
+ .appearance-actions{padding-inline:14px}.appearance-help{padding-inline:14px}
+ .appearance-current{max-width:42%;white-space:normal}
+}

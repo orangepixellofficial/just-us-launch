@@ -1,0 +1,135 @@
+JUST US 16.1 — PUBLIC BUYER REGISTRATION & BETA DISCLAIMER
+Orange Pixel | PATCH FOR THE EXISTING 16.0 GITHUB REPOSITORY
+============================================================
+
+WHAT THIS FIXES
+- New public buyer email addresses can receive OTPs without manual
+  Supabase user creation when public registration is switched on.
+- On successful email OTP verification, the backend verifies the Auth
+  identity and SQL enrolls the confirmed email as a buyer.
+- Existing buyers can still verify/recover their accounts even when
+  public registration is switched off.
+- Removed users, operators, existing partner users and reserved
+  internal addresses cannot be enrolled as new buyers.
+- Fixes ju10_status PostgreSQL 42702 (ambiguous plan column).
+- OTP sending failures are displayed instead of silently appearing
+  successful. Added a "Send a new code" button.
+- Startup log and package version now say 16.1.
+- Adds a clear public-beta disclaimer on the landing and email signup
+  pages, expanded beta terms, and an updated Privacy Policy.
+  Existing adult/terms/privacy consent and permanent partner setup remain.
+- Partner passwords, existing accounts/messages, subscription checks,
+  50-place public trial limit, admin authenticator, billing restrictions
+  and calling/media files are unchanged.
+
+This is a PATCH, not a standalone app. Apply its contents to the
+existing just-us-launch repository. NO private .env is included.
+
+STEP 1 — BACK UP & RUN THE DATABASE MIGRATION
+1. Keep a backup of your current project and Supabase database.
+2. In your existing Supabase project > SQL Editor > New query, copy
+   ALL of database/22-public-buyer-registration.sql and Run.
+   It assumes migration 20 was already installed in Just Us 16.0.
+3. In another new query, run database/23-verify-public-registration.sql.
+   Expected first result:
+      ready = true
+      anonymous_self_approval = false
+      authenticated_self_approval = false
+      backend_enrollment = true
+      old_activation_enabled = false
+   Expected second result:
+      internal_address_blocked = true
+      status_fix_installed = true
+4. Stop and report any SQL error. Do not rerun old migrations or
+   delete any table, record or existing account.
+
+STEP 2 — PATCH YOUR CURRENT GITHUB REPOSITORY (WINDOWS)
+1. Extract the attached Just-Us-16.1-Public-Launch-Patch.zip into
+   Downloads. Open the folder containing package.json (version 16.1.0).
+2. Copy the CONTENTS of this patch folder (not the enclosing folder)
+   into C:\Users\Admin\Downloads\just-us-launch. Replace files when
+   prompted. Existing files not in this patch must stay in place.
+   Do not remove .git, .env, public/chat11.js or other existing files.
+3. Open PowerShell in the existing repository and verify:
+   cd "$HOME\Downloads\just-us-launch"
+   Get-Content package.json
+   git status --short
+   npm test
+4. Check that the changed files are expected. No .env, .env.local,
+   private key, node_modules, or backup should be staged.
+   git add package.json .env.example START-HERE.txt TEST-RESULTS-16.1.txt public/app.js public/index.html public/aurora.css public/privacy.html server/deployment.mjs server/local.mjs server/session.mjs database/22-public-buyer-registration.sql database/23-verify-public-registration.sql tests/hosted-launch.test.mjs tests/security15.test.mjs tests/public-registration.test.mjs tests/privacy-policy.test.mjs tests/public-beta-disclaimer.test.mjs
+   git diff --cached --stat
+   git commit -m "Just Us 16.1 Public Launch Beta"
+   git push origin main
+5. Confirm the push shows main -> main (new commit) and not an error.
+
+STEP 3 — DEPLOY 16.1 FIRST, THEN ENABLE REGISTRATION
+1. In Render, open the existing just-us-launch web service. Confirm
+   the latest pushed commit deploys and reports Live. If needed,
+   Manual Deploy > Deploy latest commit.
+2. Check startup log says Just Us 16.1 hosted beta.
+3. ONLY AFTER 16.1 is live, open Render > Environment, find
+      JUSTUS_ALLOW_SIGNUP
+   and set its value to true. Save changes and wait for redeployment.
+   If missing, add it. The previous 16.0 server refuses to start if
+   this flag is true, so follow this order.
+4. Keep JUSTUS_PASSWORD_PEPPER, server secret, Supabase URL,
+   publishable key, origin and existing Gmail SMTP settings unchanged.
+   For local testing, set JUSTUS_ALLOW_SIGNUP=true in private .env.
+5. Configure JUSTUS_SUPPORT_EMAIL in Render Environment to a real,
+   monitored public support inbox you control before inviting public
+   testers. It appears in the Privacy Policy, including for people
+   without an account. Do not enter a password or SMTP secret here.
+6. To close new buyer registration again, set this variable to false.
+   Already registered buyers can still verify their emails.
+
+STEP 4 — SUPABASE EMAIL TEMPLATES
+The user's screenshot showed Allow new users to sign up, email provider
+and Confirm email were enabled, so keep these enabled. Check the
+Authentication email templates: BOTH Confirm signup (new or unconfirmed
+emails) and Magic link (existing accounts) must display a numeric code
+using the template variable {{ .Token }}. Keep the appropriate subjects
+and existing SMTP configuration. Example HTML body:
+  <p>Your Just Us verification code is:</p>
+  <h2>{{ .Token }}</h2>
+  <p>Enter the most recent code in Just Us. Do not share it.</p>
+Don't replace Gmail credentials simply because new emails failed before.
+Supabase Auth still enforces its own email delivery and verification
+limits. Source: https://supabase.com/docs/guides/auth/auth-email-passwordless
+
+STEP 5 — TEST THE COMPLETE FLOW
+1. Open https://justus.qd.je/buyer in a private/incognito browser.
+2. Use a real test mailbox you control which is NOT listed in Auth
+   or the Just Us admin panel. Request a verification code.
+3. Check inbox/spam. Use the newest code. Never share your OTP.
+4. After verification, complete account consent, permanent username
+   and password, then create the partner's permanent login.
+5. Verify both can sign in. Confirm free trial access is valid and
+   there is no first-time partner activation step.
+6. Check /admin: the new buyer appears. Verify a normal buyer cannot
+   open admin controls and cannot assign a paid grant.
+7. Test a previous buyer, expired access, partner removal/restore and
+   paused access. Check that existing records and calls still work.
+
+If signup does not work, inspect Render logs and Supabase Auth logs for
+the latest error. If the email send is rejected, the app now shows an
+error rather than falsely claiming success. If no email arrives despite
+accepted sending, inspect Gmail spam and provider delivery/rate limits.
+Do not share screenshots containing active OTPs or server secrets.
+
+TESTING & LIMITS
+86 automated tests passed against mock Auth responses and source checks.
+The live Supabase migration, web browser and actual Gmail delivery were
+not exercised here. This remains an adult public testing beta, with no live
+payment collection or end-to-end encryption. Public trial signup is
+subject to the existing 50-place cap and provider rate limits; consider
+provider CAPTCHA/abuse controls before wider release. The new backend
+adds an in-process per-email attempt budget in addition to existing
+per-source protections. Keep public signup off if abuse is observed
+until controls are reviewed.
+
+PUBLIC BETA DISCLAIMER AND RELEASE LIMITS
+The notices are draft testing terms, not a compliance certificate.
+Resolve the public support/contact, data retention and deletion process,
+consent, security and applicable legal requirements before a wider
+commercial release. A disclaimer does not replace these obligations.

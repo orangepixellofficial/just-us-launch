@@ -1,0 +1,30 @@
+Just Us 17.2 Cloudflare Edition — verification
+21 December 2026
+
+PASS: 93/93 original Node regression tests (npm test).
+PASS: Wrangler deploy --dry-run (56 public assets; SQLite Durable Object and
+      static assets binding recognized; no cloud resources created).
+PASS: 1 Cloudflare integration test (Miniflare / actual workerd runtime,
+      real static assets and SQLite Durable Object storage, fake Supabase):
+      - /healthz vs schema readiness failure/success
+      - public route assets, restrictive CSP, no private project assets,
+        public config has no privileged secret or password pepper
+      - exact mutation origin required; secure opaque cookie
+      - identity mismatch rejected; three simultaneous operations share
+        one token refresh; rotated token persists across runtime recreation
+      - wrong password rate limits persist across runtime recreation
+      - MFA required for administrative RPCs
+      - logout survives runtime recreation, stale cookie cannot access RPCs
+
+The separate interactive Wrangler dev listener could not start in this
+workspace because the host disallows network-interface enumeration
+(uv_interface_addresses); Miniflare's dispatched HTTP integration tests did
+run successfully. No Cloudflare account connection, deployment, live
+Supabase migrations, bank transactions, external production load, current
+live calls or independent security/legal review took place. Verify with
+staged Supabase and two real devices before production cutover.
+
+Session storage and rate-limit persistence are new. Existing session semantics
+and app features are preserved; browser sessions on Render do not transfer.
+Cloudflare Free quotas may interrupt the service; Supabase remains a separate
+dependency with its own limits. See CLOUDFLARE-DEPLOY.txt.

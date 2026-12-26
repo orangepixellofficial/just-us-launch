@@ -107,8 +107,8 @@ test('a recent verified Google buyer can set a permanent password, with no OTP o
 test('Google route is served by hosted HTTP with no-store and flag is opt-in',async t=>{
  assert.equal(loadDeployment({...env,JUSTUS_GOOGLE_SIGNIN:'false'},{hosted:true}).publicConfig.googleSignIn,false);
  assert.equal(loadDeployment(env,{hosted:true}).publicConfig.googleSignIn,true);
- const {server}=await createJustUsServer({env,hosted:true,fetcher:async url=>{
-  if(url.endsWith('ju17_registration_ready'))return Response.json(true);
+ const {server}=await createJustUsServer({env:{...env,JUSTUS_ALLOW_SIGNUP:"false"},hosted:true,fetcher:async url=>{
+  if(url.endsWith('ju19_price_ready'))return Response.json(true);
   throw Error('Unexpected '+url);
  }});
  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());
@@ -117,8 +117,57 @@ test('Google route is served by hosted HTTP with no-store and flag is opt-in',as
 });
 test('buyer Google sign-in is primary, email recovery and permanent partner setup remain unchanged',async()=>{
  const app=await readFile(new URL('../public/app.js',import.meta.url),'utf8');
- assert.match(app,/if\(!cfg.googleSignIn\)return emailSignup\(\)/);assert.match(app,/Continue with Google/);
+ assert.match(app,/if\(cfg.emailOtpEnabled===true\)return emailSignup\(\)/);assert.match(app,/Continue with Google/);
  assert.match(app,/Use email verification instead/);assert.match(app,/Create permanent partner account/);
  assert.match(app,/Continue without changing password/);
  assert.doesNotMatch(app,/First-time partner setup|activateForm/);
+});
+
+test('Google-only development uses exact loopback callback and cannot use a cross-origin attempt',async()=>{
+ const local='http://localhost:5173',ip='http://127.0.0.1:5173';
+ const localEnv={...env,JUSTUS_GOOGLE_LOCAL:'true',JUSTUS_EMAIL_OTP_ENABLED:'false'};
+ assert.equal(loadDeployment(localEnv).publicConfig.googleSignIn,true);
+ assert.equal(loadDeployment(localEnv).publicConfig.emailOtpEnabled,false);
+ assert.equal(loadDeployment({...localEnv,JUSTUS_GOOGLE_LOCAL:'false'}).publicConfig.googleSignIn,false);
+ const calls=[];
+ const fetcher=async(url,opts)=>{
+  calls.push({url,body:opts.body?JSON.parse(opts.body):null});
+  if(url.endsWith('/token?grant_type=pkce'))return Response.json({access_token:makeToken(Date.now()),refresh_token:'mock-refresh'});
+  if(url.endsWith('/auth/v1/user'))return Response.json({id:uid,email,email_confirmed_at:'2026-12-19T00:00:00Z',identities:[googleIdentity()]});
+  if(url.endsWith('ju17_register_verified_buyer'))return Response.json(true);
+  throw Error('Unexpected '+url);
+ };
+ const h=makeSessionBridge({env:localEnv,hosted:false,origins:new Set([local,ip]),fetcher,login:async()=>Response.json({}, {status:401})});
+ const post=(at,body,originHeader=at)=>h(new Request(at+'/api/session',{method:'POST',headers:{Origin:originHeader,'Content-Type':'application/json'},body:JSON.stringify(body)}));
+ assert.equal((await post(local,{action:'google-start'},ip)).status,403);
+ const start=await post(local,{action:'google-start'});
+ assert.equal(start.status,200);
+ assert.match(start.headers.get('set-cookie'),/^ju_local_google_attempt=[a-f0-9]{64}; Path=\/; HttpOnly; SameSite=Lax; Max-Age=600$/);
+ const authorize=new URL((await start.json()).url);
+ assert.equal(authorize.searchParams.get('redirect_to'),local+'/api/session/google-callback');
+ const cb=(at)=>h(new Request(at+'/api/session/google-callback?code=mock-code',{headers:{Cookie:cookie(start),'Sec-Fetch-Site':'cross-site'}}));
+ assert.equal((await cb(ip)).headers.get('location'),'/buyer?google=retry');assert.equal(calls.length,0);
+ const done=await cb(local);assert.equal(done.headers.get('location'),'/buyer?google=ok');
+ assert.match(done.headers.get('set-cookie'),/^ju12_session=[a-f0-9]{64}; Path=\/; HttpOnly; SameSite=Strict; Max-Age=86400$/);
+ assert.equal((await cb(local)).headers.get('location'),'/buyer?google=retry');
+ assert.deepEqual(await (await h(new Request(local+'/api/session',{headers:{Cookie:cookie(done)}}))).json(),{user:{id:uid,email}});
+ assert.ok(!calls.some(c=>c.url.endsWith('/otp')));
+});
+
+test('Google local mode is opt-in and cannot run on a non-loopback origin',async()=>{
+ for(const [origins,at,flag] of [[new Set(['http://localhost:5173']),'http://localhost:5173','false'],[new Set(['http://192.168.0.10:5173']),'http://192.168.0.10:5173','true']]){
+  const h=makeSessionBridge({env:{...env,JUSTUS_GOOGLE_LOCAL:flag},hosted:false,origins,fetcher:async()=>{throw Error('Must not call provider')}});
+  const r=await h(new Request(at+'/api/session',{method:'POST',headers:{Origin:at,'Content-Type':'application/json'},body:JSON.stringify({action:'google-start'})}));
+  assert.equal(r.status,503);
+ }
+});
+
+test('Google-only mode rejects both OTP start and verify at backend before any provider call',async()=>{
+ let calls=0;
+ const h=makeSessionBridge({env:{...env,JUSTUS_EMAIL_OTP_ENABLED:'false'},hosted:true,origins:new Set([origin]),fetcher:async()=>{calls++;throw Error('Must not call provider')}});
+ for(const action of ['email-code','verify-code']){
+  const r=await h(new Request(origin+'/api/session',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({action,email,code:'123456'})}));
+  assert.equal(r.status,403);assert.equal((await r.json()).code,'EMAIL_OTP_DISABLED');
+ }
+ assert.equal(calls,0);
 });

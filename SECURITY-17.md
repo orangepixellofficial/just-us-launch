@@ -1,0 +1,19 @@
+# Just Us 17.0 — security and release limitations
+
+This is a source-code release candidate, not a certification or authorization to deploy publicly. Existing Supabase and hosting keys were not changed, displayed or used. The furnished archive included a private .env; the new distributable intentionally omits it. Retain local/hosting settings privately; do not upload that file to GitHub. Rotate any previously exposed privileged key and inspect access logs before deployment.
+
+## Cryptography
+- Each space buyer generates a random 256-bit recovery code in a secure-context browser. Both people must exchange it independently through a trusted out-of-band channel. It must never be entered in the support portal or transmitted through Just Us.
+- HKDF-SHA-256 derives a room-scoped, non-extractable AES-256-GCM key. Each encryption uses a fresh 96-bit random nonce with a 128-bit tag. Associated data binds room ID, apparent sender, type and MIME. The server receives only encrypted text/media and a room-bound SHA-256 commitment, never the key.
+- Device keys are held in page memory, cleared on logout/session end, not written to browser storage. Users must re-enter the recovery code on reload/new device. Buyer creates a code once; admin has no reset/recovery capability. Loss of both copies can permanently lock new encrypted history; do not delete the old records to recover it.
+- New message text, photos and voice notes use this feature. Prior text and media remain unencrypted at the application level and are labeled Legacy. Edits to text are encrypted; deleting stays unchanged. Other data (account information, reactions, habits, goals, day counter, call history/signaling, timing, types, lengths, presence, payment references, reports) is not protected by this feature. WebRTC call code and study notes functionality are unchanged.
+- This shared-key design is not Signal/WhatsApp's protocol, has no forward secrecy, no per-device revocation or key rotation, and does not protect from a compromised device, partner sharing a key, replay of old ciphertext, or a malicious web origin serving modified JavaScript. Shared-key participants can forge authenticated content if they also control the server. Participants should compare their room codes through a separate trusted channel. File content signatures are checked by receiving clients after decryption, not by the server.
+- Independent cryptographic review, live authorization and browser interoperability testing are required before a production E2EE claim. No cryptographic claim should imply absolute protection or that legacy records are encrypted. Do not use sensitive data in staging.
+
+## Legal and operational controls still required
+Three limited public pages are included, with independent versioned acceptance for both account holders. The operator still needs a real grievance officer, monitored email, legal operator identity/address, reviewed retention/deletion procedure, lawful request and preservation process, applicable CERT-In log controls/incident reporting and consumer/tax/payment compliance. An educational origin and Section 79 language are not immunity. Legal and security review must cover applicable amended IT Rules, DPDP commencement and consumer/merchant requirements. Existing report/block and admin MFA remain in place. The app does not automate statutory complaint deadlines, complete deletion or refunds.
+
+Official reference starting points:
+- IT Act section 79: https://www.indiacode.nic.in/bitstream/123456789/13116/1/it_act_2000_updated.pdf
+- MeitY IT Rules (current listed amendments): https://www.meity.gov.in/documents/act-and-policies/information-technology-intermediary-guidelines-and-digital-media-ethics-code-rules-2021-it-rules-2021-IjM5QjMtQWa
+- CERT-In directions: https://cert-in.org.in/Directions70B.jsp

@@ -22,12 +22,12 @@ export function windowLimiter({clock=Date.now,windowMs=300000,maxKeys=4096}={}){
   map.set(key,n+1);return true;
  };
 }
-export function loginLimiter(clock=Date.now){
- const bySource=windowLimiter({clock}), byPair=windowLimiter({clock});
+export function loginLimiter(clock=Date.now,makeWindow=windowLimiter,prefix="login"){
+ const bySource=makeWindow({clock,namespace:prefix+"-source"}), byPair=makeWindow({clock,namespace:prefix+"-pair"});
  return (source,kind,identity)=>bySource(kind+':'+source,24)&&byPair(kind+':'+source+':'+identity,8);
 }
-export function operationLimiter(clock=Date.now){
- const take=windowLimiter({clock,windowMs:60000,maxKeys:6000}),inflight=new Map();
+export function operationLimiter(clock=Date.now,makeWindow=windowLimiter){
+ const take=makeWindow({clock,windowMs:60000,maxKeys:6000,namespace:"operations"}),inflight=new Map();
  return (uid,kind,limit=100)=>{
   const n=inflight.get(uid)||0;if(n>=5||!take(uid+':'+kind,limit))return null;
   inflight.set(uid,n+1);

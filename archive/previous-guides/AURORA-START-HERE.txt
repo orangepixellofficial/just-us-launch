@@ -62,7 +62,7 @@ WHEN READY TO TEST (WINDOWS + VS CODE)
    The theme choice persists locally. A moon/sun changes appearance only.
 7. Admin: http://127.0.0.1:5173/admin (operator email/password). Permissions
    are checked by server and database. The public login has no admin link.
-8. Check the 10-day trial, messages in both directions, reaction/edit/delete,
+8. Check the 2-day trial, messages in both directions, reaction/edit/delete,
    media, calls, call history, habits, Together date/counter, feedback, and
    admin live activity and reports. Try at mobile and tablet sizes. The study
    icon switches to notes and back, retaining visible live-call status.
@@ -77,7 +77,7 @@ VALIDATION
   performance have NOT been verified here. There is no guarantee of zero bugs.
 
 NOT PRODUCTION READY
-- No real payments/auto billing. Full Premium 10-day free trial.
+- No real payments/auto billing. Full Premium 2-day free trial.
 - Existing messages are access-restricted, NOT end-to-end encrypted.
   Partner-held keys and recovery codes are planned (ENCRYPTION-ROADMAP.txt).
 - The local session server is for local testing, not production hosting.
