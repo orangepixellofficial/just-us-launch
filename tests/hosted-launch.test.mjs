@@ -30,7 +30,7 @@ test('public buyer signup requires an explicit operator option; default remains 
 async function start(t,opts={}){
  const calls=[];
  const fetcher=async(url,options)=>{
-  if(url.endsWith('ju21_release_ready'))return Response.json(true);
+  if(url.endsWith('ju23_release_ready'))return Response.json(true);
   calls.push({url,headers:options.headers});
   if(url.endsWith('ju15_admin_identity'))return Response.json(false);
   if(url.endsWith('ju10_login_target'))return Response.json('owner@example.com');

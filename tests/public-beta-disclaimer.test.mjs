@@ -33,3 +33,14 @@ test('updated terms and privacy accurately explain current limits and preserve u
  assert.match(terms,/statutory rights/i);
  assert.match(css,/\.beta-disclaimer\{[^}]*background:var\(--surface-2\)/);
 });
+
+test('private-chat reassurance describes account-level privacy without absolute safety guarantees',async()=>{
+ const [app,privacy,security]=await Promise.all([read('public/app.js'),read('public/privacy.html'),read('public/security.html')]);
+ assert.match(app,/Your chat is restricted to the two authorized accounts in the app/);
+ assert.match(app,/Use your own username and password/);
+ assert.match(app,/Authorized service operators may access them/);
+ assert.match(privacy,/Other ordinary users cannot browse your space/);
+ assert.match(security,/Authorized database operators may access new stored content/);
+ assert.match(security,/No system guarantees absolute security/);
+ assert.doesNotMatch(app,/100% safe|100% secure/i);
+});

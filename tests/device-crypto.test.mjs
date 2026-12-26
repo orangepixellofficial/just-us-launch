@@ -90,6 +90,6 @@ test('public release requires stronger new passwords and legal configuration; pa
  const settings=loadDeployment(base,{hosted:true});assert.equal(settings.minPasswordLength,12);assert.throws(()=>checkHostedRelease(base,settings));
  const legal={...base,JUSTUS_RELEASE_APPROVED:'true',JUSTUS_GRIEVANCE_NAME:'Example Officer',JUSTUS_SUPPORT_EMAIL:'support@example.com',JUSTUS_BUSINESS_NAME:'Example Business',JUSTUS_BUSINESS_ADDRESS:'Example address',JUSTUS_UPI_ENABLED:'true',JUSTUS_UPI_ID:'merchant@upi'};
  const enabled=loadDeployment(legal,{hosted:true});checkHostedRelease(legal,enabled);
- await assert.rejects(()=>checkDatabaseReady(legal,enabled,async url=>Response.json(url.endsWith('ju21_release_ready'))),/Payment collection is disabled/);
+ await assert.rejects(()=>checkDatabaseReady(legal,enabled,async url=>Response.json(url.endsWith('ju23_release_ready'))),/Payment collection is disabled/);
  await checkDatabaseReady(legal,enabled,async()=>Response.json(true));
 });

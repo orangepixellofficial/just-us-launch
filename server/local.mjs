@@ -95,7 +95,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
   const hosted=process.argv.includes('--hosted');
   const {server,settings}=await createJustUsServer({hosted});
-  server.listen(settings.port,settings.host,()=>console.log('Just Us 20.1.1 '+(hosted?'hosted':'local')+': '+settings.origin));
+  server.listen(settings.port,settings.host,()=>console.log('Just Us 20.2.2 '+(hosted?'hosted':'local')+': '+settings.origin));
   for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(0),10000).unref()});
  }catch(e){console.error('Just Us configuration error:',e.message);process.exitCode=1}
 }

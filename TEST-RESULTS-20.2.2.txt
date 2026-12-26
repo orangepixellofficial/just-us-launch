@@ -1,0 +1,14 @@
+Just Us 20.2.2 — public trial and purchase-only approval
+npm test: 135 passed, 0 failed, 0 skipped.
+Includes tests for public verified signup, one-time trial independent of
+purchase approval, purchase approval without granting days, plan-specific
+receipt verification and atomic invitation consumption, payee redaction,
+MFA protection, accurate privacy wording and all existing chat/deployment tests.
+
+Migration 34 on current Supabase: purchase_ready=true, payments_enabled=true
+inside rollback-only transaction. After rollback: dry_run_rolled_back=true,
+previous_release_ready=true, existing_payments_enabled=true.
+No permanent production changes were made.
+
+Limitations: no full authenticated browser/Google/UPI end-to-end test or
+actual UPI transfer was performed. Verify the real flow after deployment.

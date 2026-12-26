@@ -22,7 +22,7 @@ export function loadDeployment(env=process.env,{hosted=false}={}){
  const paymentsEnabled=env.JUSTUS_UPI_ENABLED==='true'&&!!(upiId&&grievanceName&&grievanceEmail&&businessName&&businessAddress&&supportEmail);
  const minPasswordLength=env.JUSTUS_ALLOW_SIGNUP==='true'?12:4;
  const legalConfig={grievanceName,grievanceEmail,businessName,businessAddress,supportEmail,paymentsEnabled,upiId:paymentsEnabled?upiId:''};
- if(!hosted)return {hosted:false,origins:LOCAL_ORIGINS,host:'127.0.0.1',port:5173,origin:'http://127.0.0.1:5173',publicConfig:url&&isPublicKey(key)?{url,key,allowSignup:env.JUSTUS_ALLOW_SIGNUP==='true',googleSignIn,emailOtpEnabled,instagramUrl:instagram(env.JUSTUS_INSTAGRAM_URL),minPasswordLength,...legalConfig}:null,supportEmail,legalConfig,minPasswordLength,credentialsValid};
+ if(!hosted)return {hosted:false,origins:LOCAL_ORIGINS,host:'127.0.0.1',port:5173,origin:'http://127.0.0.1:5173',publicConfig:url&&isPublicKey(key)?{url,key,allowSignup:env.JUSTUS_ALLOW_SIGNUP==='true',googleSignIn,emailOtpEnabled,instagramUrl:instagram(env.JUSTUS_INSTAGRAM_URL),minPasswordLength,...legalConfig,upiId:''}:null,supportEmail,legalConfig,minPasswordLength,credentialsValid};
  const origin=httpsOrigin(env.JUSTUS_PUBLIC_ORIGIN||env.RENDER_EXTERNAL_URL);
  if(!origin)throw Error('Hosted mode requires an exact HTTPS JUSTUS_PUBLIC_ORIGIN or RENDER_EXTERNAL_URL.');
  if(!credentialsValid)throw Error('Hosted mode requires a valid Supabase URL, publishable key, and server-only secret key.');
@@ -30,7 +30,7 @@ export function loadDeployment(env=process.env,{hosted=false}={}){
  const port=Number(env.PORT||10000);
  if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid PORT.');
  const allowSignup=env.JUSTUS_ALLOW_SIGNUP==='true';
- return {hosted:true,origins:new Set([origin]),host:'0.0.0.0',port,origin,publicConfig:{url,key,allowSignup,googleSignIn,emailOtpEnabled,instagramUrl:instagram(env.JUSTUS_INSTAGRAM_URL),minPasswordLength,...legalConfig},supportEmail,legalConfig,minPasswordLength,credentialsValid};
+ return {hosted:true,origins:new Set([origin]),host:'0.0.0.0',port,origin,publicConfig:{url,key,allowSignup,googleSignIn,emailOtpEnabled,instagramUrl:instagram(env.JUSTUS_INSTAGRAM_URL),minPasswordLength,...legalConfig,upiId:''},supportEmail,legalConfig,minPasswordLength,credentialsValid};
 }
 export function originAllowed(request,origins,requirePostOrigin=false){
  const origin=request.headers.get('origin');
@@ -55,8 +55,8 @@ export async function checkDatabaseReady(env,settings,fetcher=fetch){
  const key=env.JUSTUS_SERVER_SECRET||env.SUPABASE_SERVICE_ROLE_KEY;
  const headers={apikey:key,'Content-Type':'application/json'};
  if(!key.startsWith('sb_secret_'))headers.Authorization='Bearer '+key;
- const check=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju21_release_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
- if(!check.ok||await check.json()!==true)throw Error('Install and verify database/30-standard-private-chat.sql on the reviewed schema before hosted startup.');
+ const check=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju23_release_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
+ if(!check.ok||await check.json()!==true)throw Error('Install and verify database/34-purchase-invitations.sql on the reviewed schema before hosted startup.');
  if(settings.legalConfig.paymentsEnabled){
   const payment=await fetcher(settings.publicConfig.url+'/rest/v1/rpc/ju20_payments_ready',{method:'POST',headers,body:'{}',signal:AbortSignal.timeout(10000)});
   if(!payment.ok||await payment.json()!==true)throw Error('Payment collection is disabled in the database. Do not advertise or collect money until it is verified and enabled.');

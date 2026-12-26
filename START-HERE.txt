@@ -1,59 +1,83 @@
-JUST US 20.1 — STANDARD PRIVATE CHAT
-===================================
-Upgrade from 20.0. This is NOT a reset. No account or history deletion.
-No production database changes or deployment were performed by this build.
+JUST US 20.2.2 — PUBLIC FREE TRIAL / PURCHASE APPROVAL
+======================================================
+Supersedes the 20.2.0 invite-before-registration proposal.
+Upgrade from 20.1.1, or overwrite files if the 20.2.0 patch was copied.
+Do NOT use migrations 32/33 from the earlier unshipped proposal.
+Apply ONLY 34 and verify 35 after the existing 30/31 standard-chat schema.
+Not a reset: preserve all accounts, grants, history, payments and secrets.
+Includes accurate privacy reassurance: ordinary users cannot browse other
+spaces, and individual credentials restrict access. No absolute security
+guarantee; standard chat remains server-readable by authorized operators.
 
-WHAT CHANGED
-- Existing buyers/partners use their existing username/password.
-- Both accounts independently accept official-v3 privacy terms once.
-- No 43-character recovery, room-key generation, or device approval for new
-  conversations or new messages in existing conversations.
-- New text, photos and voice notes are normal server-readable content,
-  protected in transit by HTTPS and separated by existing room access checks.
-- Old plaintext history stays readable. Old ciphertext/media and key commitments
-  are not modified. A device that already has the correct v20 saved key can
-  display old encrypted content; other devices show an unavailable placeholder.
-  Preserve original recovery information. There is no automatic lost-key recovery.
-- Text, media, reactions, calls, Together, notes/habits, admin, plans and safety
-  controls retain their previous implementation. Standard writes are separate RPCs.
-- Admin and legal pages describe standard privacy accurately.
-- Registration and payments remain controlled by their existing release gates.
-  Nothing activates automatically. Manual UPI settlement is not an automatic
-  payment gateway. Keep payments disabled until lawful merchant setup and testing.
-- Existing password pepper, database, account credentials, plan grants and .env
-  must stay unchanged. New public passwords still require 12 characters.
+CUSTOMER FLOW
+1. Eligible adult buyer verifies Google identity, accepts terms and creates
+   permanent login. No admin invitation needed.
+2. The existing one-time 2-day Premium trial begins after account setup.
+   Partner account and normal chat are available with independent consent.
+   The old lifetime total cap of 50 trial owners is removed. Existing per-
+   identity trial checks, safety controls and registration limits remain.
+3. Select Basic ₹49/30 days or Premium ₹99/30 days in View plan > Manage
+   subscription. Request purchase approval. Trial or existing paid access
+   continues normally while waiting; no UPI details are shown.
+4. In /admin > Payments > Purchase requests, select Approve purchase for
+   recognized trusted buyers or Reject request. The approval is tied to the
+   exact requested plan, never activates paid access, and can be revoked
+   before a submitted receipt. An approved invitation is used once.
+5. Buyer checks status, pays via UPI, enters actual 12-digit reference.
+   The database rejects receipts without approval for the exact plan.
+6. Admin verifies the actual bank credit, amount and reference, then approves
+   the receipt. The existing payment workflow adds 30 days after the later of
+   existing expiry and approval. Pending or rejected purchase requests do not
+   pause the free trial or an existing valid subscription.
+7. Each renewal also requires purchase approval. A declined or revoked
+   purchase request can be submitted again after a one-day cooldown; the
+   operator can choose whether to accept. One open request per buyer.
+8. Any unauthorized/unmatched money received outside the site is reconciled
+   and manually refunded to the verified original source through the provider.
+   The service cannot prevent unsolicited transfers if someone already knows
+   the UPI ID, or issue automatic refunds. Never approve from a reference or
+   screenshot alone; do not refund to an unverified alternate account.
+9. Admin complimentary grants remain available as a deliberate override.
 
-DEPLOYMENT PLAN (STAGE FIRST)
-1. Preserve a verified backup, including production database and repository.
-   Refusing a backup increases the risk of irreversible loss. This migration
-   is intentionally additive, but it has not executed against a real DB here.
-2. Keep the old Render deploy active, pause auto-deploy, preserve current
-   branch/commit and config. Do not create a new Supabase project or delete tables.
-3. In an isolated staging database with migrations 28/29 already installed,
-   review and run database/30-standard-private-chat.sql, then run the
-   read-only database/31-verify-standard-private-chat.sql. Verify standard_chat_ready
-   and consent_rls true; anon/schema permissions false.
-   To preview the migration without persisting, replace the final COMMIT
-   with ROLLBACK and execute the ENTIRE script in the same SQL Editor query.
-   Then apply the original script only after reviewing results.
-4. Extract this ZIP. Copy the extracted project contents into the existing
-   just-us-launch Git clone, preserving .git and private .env. Do not overwrite
-   unreviewed local changes. Check git status; inspect diff; npm ci; npm test.
-   Confirm package version 20.1.0. Keep an older branch/commit for rollback.
-5. Push your reviewed branch to GitHub. On staging Render, use npm ci and
-   npm start, check logs and HTTPS. No new secrets or environment variables
-   are needed. Test both participants, one unpaired unrelated account, and
-   a new browser. Test sending, edits, deletion, photo/voice, calls, expiry,
-   room restrictions, admin and login, old plaintext and encrypted placeholders.
-6. After staging and backup, apply the reviewed migration to production,
-   verify readiness, then deploy the reviewed commit through Render. Do not
-   redeploy old versions to "restore" privacy: new standard records remain
-   server-readable even if code is rolled back.
-7. Verify on two real phones before opening registrations. User registration
-   is intentionally disabled until JUSTUS_ALLOW_SIGNUP is enabled with release
-   approval and legal identity/support settings. Automatic payment is not set up.
+SAFE DEPLOYMENT
+A. Keep production JUSTUS_ALLOW_SIGNUP=false until new code and migration
+   are live. Temporarily pause collection with JUSTUS_UPI_ENABLED=false on
+   Render before migration so the old checkout cannot advertise payment
+   while receipt submission rules are changing. Existing chat stays available.
+   Confirm the old public config states paymentsEnabled=false.
+B. Extract this patch into C:\Users\Admin\Downloads\just-us-launch,
+   merge folders and replace changed files. Do not delete your .env, secret
+   settings, or unrelated files. This is a patch, not a complete standalone app.
+   In PowerShell:
+      npm pkg get version
+      npm test
+   Expect 20.2.2 and 135 passing tests.
+C. Recommend a recent database backup. In Supabase SQL Editor, run the entire
+   database/34-purchase-invitations.sql, then separately run
+   database/35-verify-purchase-invitations.sql.
+   Expected: purchase_ready=true; payments_enabled=true (existing database
+   switch, independent of the temporarily disabled Render collection flag);
+   four anon/auth schema or function permission checks=false.
+   Do NOT run 32 or 33.
+D. Review git status and add only the safe changed files:
+      git add START-HERE.txt TEST-RESULTS-20.2.2.txt package.json package-lock.json database/34-purchase-invitations.sql database/35-verify-purchase-invitations.sql public/app.js public/privacy.html public/terms.html public/refunds.html public/security.html server/deployment.mjs server/local.mjs server/session.mjs tests/device-crypto.test.mjs tests/google-verification.test.mjs tests/hosted-launch.test.mjs tests/invite-only.test.mjs tests/session-bridge.test.mjs tests/public-beta-disclaimer.test.mjs
+      git diff --cached --stat
+      git commit -m "Just Us 20.2.2 public trial and purchase approval"
+      git push origin release-20
+   If previous unshipped 32/33 files are in your working copy, don't stage or
+   apply them. Keep source, .env and secrets separate.
+E. Confirm new Render deployment is live. Test existing login, admin Payments
+   > Purchase requests, and ensure /config.js has upiId empty. Then set
+   JUSTUS_ALLOW_SIGNUP=true and JUSTUS_UPI_ENABLED=true with existing legal
+   configuration and release approval unchanged; deploy.
+F. Test a fresh verified adult buyer using Google: no invitation, free trial,
+   two separate accounts, chat. Choose a plan and request purchase approval.
+   Confirm no UPI until operator approves the selected plan. Reject a second
+   request and verify trial is unaffected. If testing actual real payment,
+   use an authorized buyer and actual receipt, then approve only after checking
+   the bank amount and reference. Check existing paid access continues.
+   No real payment or complete browser workflow was tested in this build;
+   keep collection paused if there is any unexpected behavior.
 
-Verification in this environment: 119 automated tests passed after final
-changes (includes mocked upstream and static SQL checks). Real SQL migration
-execution and real mobile/browser verification remain pending; local
-Chromium launcher lacked its actual executable. Not certified public-ready.
+This update is not yet deployed. SQL migration 34 was tested within a transaction
+and rolled back; existing database and payments readiness remain unchanged.
