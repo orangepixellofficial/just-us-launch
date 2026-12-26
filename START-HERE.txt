@@ -1,60 +1,130 @@
-JUST US 17.4 — RENDER RECOVERY BUILD
-Based on 17.3 Theme Studio, not the incompatible plaintext 19.1 build.
-Preserves room-key encryption, existing account hashing, admin MFA, two-day
-trial, INR 49/99 plans, and the available Classic/Christmas selector.
-Google PKCE buyer authentication is ported from 19.1, with optional email OTP.
-No Supabase migration introduced, no changes to your production data.
+JUST US 20.0 — PUBLIC RELEASE CANDIDATE
+=======================================
+Source: Just-Us-17.4-Render-Recovery (latest saved complete Render build).
+No production database migration, configuration update, checkout or deploy
+was performed. Do not advertise this package as fully audited or live.
 
-1. Existing Render service: just-us-launch; source GitHub repo:
-   orangepixellofficial/just-us-launch, branch main, automatic deploy enabled.
-   Current live commit observed: 83efe9df257de8297575d2bf9d77191f0f171404.
-   Make a backup of the current project and note the current deploy.
-   Do NOT git init the extracted ZIP or force push to main.
-   Clone the existing repository or use the existing local repo; on a repair
-   branch copy the extracted source into it (not .env, not .git, not node_modules).
-   Carefully review the diff. Do not remove GitHub-specific files inadvertently.
-   Keep the branch separate until all deployment prerequisites are verified.
-2. Existing Supabase project: verify current schema READ ONLY. The v17.3
-   database/24-official-release.sql and 26-affordable-plans.sql are distinct
-   from similarly numbered v19.1 SQL files. Never rerun blindly. Run:
-   SELECT to_regprocedure('public.ju19_price_ready()');
-   If the function exists, SELECT public.ju19_price_ready();
-   Also inspect that ju9_send enforces encrypted payloads.
-   If missing or false, obtain backup and review schema differences before
-   applying anything. Do not drop tables or weaken encryption. 
-3. In Render Environment, keep existing SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
-   JUSTUS_SERVER_SECRET (or legacy SUPABASE_SERVICE_ROLE_KEY),
-   JUSTUS_PASSWORD_PEPPER (original value, not a new one), and existing
-   admin enrollment token. Never commit these values or .env.
-   Set JUSTUS_LOCAL_ENABLED=true. Keep JUSTUS_UPI_ENABLED=false unless
-   the existing payment and release requirements are met.
-   Keep JUSTUS_ALLOW_SIGNUP=false until the public release legal requirements
-   are confirmed. The existing hosted readiness checks enforce this.
-   Set JUSTUS_GOOGLE_SIGNIN=true after enabling Google provider in Supabase.
-   JUSTUS_EMAIL_OTP_ENABLED=false disables Just Us email verification codes.
-   Supabase Auth URL configuration needs the exact callback permitted:
-   https://YOUR_ACTUAL_PUBLIC_HOST/api/session/google-callback
-   Google provider also needs the Supabase OAuth callback shown in its settings.
-   Google itself can still require account security checks.
-   JUSTUS_PUBLIC_ORIGIN must match the actual HTTPS domain exactly;
-   if unset, Render's RENDER_EXTERNAL_URL is used.
-   Password pepper was shared in chat earlier: plan a secure rotation/recovery
-   later; do not rotate blindly as short-password accounts could lose access.
-4. Build command: npm ci; start command: npm start. Node 22+.
-   Recommended health check: /healthz. The server validates its configuration
-   and existing database readiness before listening. npm run check-env checks
-   readiness read-only using present env vars; it does not start the server.
-   npm test runs offline mocks and static analysis; 107/107 passed here.
-5. Once schema and provider configuration are verified, merge reviewed repair
-   into main. Render auto-deploys. Confirm deploy status is live before testing.
-   Verify existing login, Google signup/recovery, short password setup,
-   buyer+partner consent/trial, encrypted chat, photo/voice, calls and admin.
-   Existing room keys must be retained by the two partners.
-   If an issue occurs, stop and inspect logs; do not repeat failed sends
-   blindly (delivery may have succeeded). Rollback is only safe if the older
-   build remains compatible with the database schema.
-6. Limitations: Real provider and live database verification are still pending.
-   The theme selector is in-memory on Render; restart resets to Classic.
-   Browser alerts are existing while page stays open; closed-app push is not
-   implemented. No claim that mobile notification or WebRTC calls were fixed.
-   19.1-only relationship/scheduling/future seasonal themes are not merged.
+CHANGES
+* New first-device setup: ECDH P-256 + HKDF + AES-GCM wrapped room key.
+  Open Just Us on both first devices; no manual 43-character exchange.
+  Additional devices require approval from an unlocked browser and
+  fingerprint comparison, or the optional original room recovery code.
+* Existing encrypted records keep their original key and commitment.
+  A prior encrypted room requires one participant to unlock it with the
+  original key if no trusted v20 device has migrated that room. No
+  migration can recover lost keys or retroactively encrypt old plaintext.
+* New passwords for public registrations/changes require 12 characters.
+  Older 4+ character passwords continue to authenticate as before.
+  Keep the existing password pepper and server keys; never commit .env.
+* Buyer registration: Google verified sign-in, clearer disabled-registration
+  result. Public signup controlled by JUSTUS_ALLOW_SIGNUP=true after gates.
+* Manual UPI price 49/99 INR, DB switch checked before checkout and hosted
+  payment-enabled startup. Verification/admin approval remains necessary.
+  No automatic debit or payment gateway included.
+* Added terms, privacy, safety, refund, security and grievance pages.
+  v20 records a fresh independent acceptance, preserving old acceptance.
+* Separate one-time legacy history notice replaces per-bubble warnings.
+
+SAFE STAGING
+1. Save a backup of the exact production repository and database and verify
+   restore procedure. Note the actual live Render deployment and commit.
+   Original GitHub repo: orangepixellofficial/just-us-launch (main).
+   The ZIP is not a Git clone. Use the existing git repo on a separate
+   release branch. Preserve repo-specific files, .git and private .env.
+2. Create isolated staging resources/test accounts. Do NOT connect local
+   testing to production for writes. Keep registration and payments OFF.
+   Confirm the staging DB already has migrations 24 and 26 from the
+   encrypted 17.4 build. Do not replace production with incompatible
+   plaintext v19.1 files or rerun old migrations blindly.
+3. Apply database/28-device-encryption.sql to staging. Run
+   database/29-verify-device-encryption.sql and Supabase security checks.
+   Test SQL authorization as actual authenticated users and as unrelated
+   or anonymous users. Verify that each user can only use their own device
+   and paired room, and that old history and accounts still work.
+4. Use Node 22 or later. On Windows PowerShell:
+       npm ci
+       npm test
+       npm run check-env
+   Preflight uses the current environment and needs the staging HTTPS
+   origin, database credentials, stable pepper, and new migration.
+   Use npm start for hosted mode (health endpoint /healthz).
+   Run optional browser smoke test (mock server, NOT production):
+       npm install --no-save playwright
+       npx playwright install chromium
+       node scripts/browser-smoke.cjs
+   The suite tests a local mock provider, not real Google, payments or calls.
+5. Complete the live staging QA matrix below. Obtain independent crypto
+   and security review for a public private-communications service.
+   Do not claim absolute privacy or protection against malicious web
+   code, server key substitution, compromised devices or screenshots.
+6. Fill confirmed legitimate business identity and address, grievance
+   officer name, monitored support and grievance emails, and merchant
+   details in Render Environment. Do not invent details or use an
+   unapproved personal account for commercial receipts.
+   Have an Indian legal professional review the terms, policy, privacy
+   retention/deletion practices, eligibility, consumer disclosures,
+   grievance handling and incident response. The disclaimer does not
+   remove statutory obligations. Provide an actual grievance workflow.
+7. After approved staging tests, verified backup and review, apply only the
+   additive migration 28 to production and verify 29. Before opening paid
+   checkout, verify merchant eligibility with payment provider, verify bank
+   receipt workflow and explicitly enable the database payment control.
+   Payment activation requires BOTH database and Render environment switches.
+   Never enable a real pay link before approval and test.
+8. Merge reviewed source to the existing repository only when ready.
+   If Render watches main, pushing triggers deployment. Check deploy and
+   health, verify all live paths with authorized test accounts, monitor logs.
+   Do not push blindly or force-push. Keep prior build and written rollback
+   plan. The v20 migration is additive and old v17.4 content is compatible,
+   but rollback must be verified. No deletion of production records needed.
+
+RENDER CONFIGURATION (set only after stages above)
+  JUSTUS_LOCAL_ENABLED=true
+  JUSTUS_GOOGLE_SIGNIN=true
+  JUSTUS_EMAIL_OTP_ENABLED=false
+  JUSTUS_ALLOW_SIGNUP=true
+  JUSTUS_RELEASE_APPROVED=true
+  JUSTUS_UPI_ENABLED=true     ONLY after authorized payment setup
+  JUSTUS_UPI_ID=              verified merchant UPI ID
+  JUSTUS_GRIEVANCE_NAME=      actual responsible person
+  JUSTUS_GRIEVANCE_EMAIL=     monitored address
+  JUSTUS_SUPPORT_EMAIL=       monitored address
+  JUSTUS_BUSINESS_NAME=       actual operating legal/business name
+  JUSTUS_BUSINESS_ADDRESS=    accurate business address
+Keep existing SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY,
+JUSTUS_SERVER_SECRET (or service role), JUSTUS_PASSWORD_PEPPER and other
+necessary secrets unchanged, except according to a separate secure rotation
+plan. Use Render's secret configuration; do not share secrets in chat.
+Use exact JUSTUS_PUBLIC_ORIGIN (or RENDER_EXTERNAL_URL). Register the exact
+https://YOUR-HOST/api/session/google-callback with Supabase Auth; configure
+Google provider and its OAuth consent/redirect settings.
+If approved manual UPI is selected, the operator must verify funds received
+against the reference and amount before approving; submitting a reference
+alone never grants access. If automatic gateway payment is required, use a
+provider-approved merchant account and implement signed verified webhooks,
+idempotency, refunds and reconciliation; this package does not do that.
+
+LIVE QA MATRIX (pending)
+- New adult buyer Google sign-in, correct setup and existing login/recovery.
+- Buyer creates partner, partner changes password, each accepts policies.
+- Two different phones on different networks; both new + old room history.
+- Reload and new-device fingerprint approval; no keys in server requests,
+  logs or admin views; wrong code/stranger/closed room denied.
+- Text, reactions, edit/delete, photo, voice note, tracker, audio/video calls.
+- App open/background notifications and iPhone/Android compatibility.
+- Trial expiry, Basic/Premium limits, actual approved low-value test receipt,
+  duplicate/incorrect reference, admin review, expiry/renewal and refunds.
+- Legal links, grievance contact, deletion request and incident response.
+- Database backup restore, rollout and rollback.
+
+LIMITATIONS
+Device encryption is account-authenticated first-use trust, not an audited
+Signal-style protocol. No forward secrecy or key revocation/rotation for
+already approved devices; a malicious server could substitute first keys.
+Old encrypted rooms need original key once, and losing all devices/backups
+may lose access. Live database migration and browser smoke test have not
+been executed here. Existing WebRTC/STUN-only calling and page-open alerts
+are retained, not guaranteed fixed; reliable calls across restrictive NAT
+require a proper TURN service, and closed-app push needs separate work.
+Photo view-once/twice is not implemented. Actual payment collection, Google
+provider and legal contacts have not been independently verified.

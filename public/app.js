@@ -1,10 +1,11 @@
-import {generateRoomCode,importRoomCode,encryptedRoomRpc} from './room-crypto.js';
+import {encryptedRoomRpc} from './room-crypto.js';
+import {createRoomDevice,fingerprint} from './device-crypto.js';
 import {PAYMENT_PLANS,validReference,paymentLink} from './payments.js';
 import {mountChat11,trackerToday,trackerDateError,relationshipStats,iconMarkup} from './chat11.js';
 import {newPasswordOk,passwordHint} from './password-policy.js';
 const $=id=>globalThis.document?.getElementById(id),app=$('app'),cfg=globalThis.window?.JUST_US_CONFIG||{};
-const minimumPassword=4;
-const permanentHint=passwordHint;
+const minimumPassword=cfg.minPasswordLength===12?12:4;
+const permanentHint=minimumPassword===12?'Choose a unique password of at least 12 characters (up to 72 UTF-8 bytes).':passwordHint;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brand='<div class="brand"><img class="brand-logo" src="just-us-logo.webp" alt="" width="48" height="35"><div>Just <span>Us</span><small>ORANGE PIXEL</small></div></div>';
 // Global operator-selected appearance, independent of personal light/dark.
@@ -32,8 +33,8 @@ function applyTheme(theme){const doc=globalThis.document;if(!doc)return;doc.docu
 function bindTheme(){applyTheme(readTheme());app?.querySelectorAll("[data-theme-button]").forEach(b=>b.onclick=()=>{const theme=readTheme()==="dark"?"light":"dark";try{localStorage.setItem("justus-chat-theme",theme)}catch{}applyTheme(theme)})}
 if(app)applyTheme(readTheme());
 const privacyLink='<a class="privacy-link" href="/privacy.html">Privacy Policy</a>';
-const legal='<a class="link" href="/terms">Terms</a>'+privacyLink+'<a class="link" href="/grievance">Grievance &amp; support</a>';
-const legalNotice='<aside class="beta-disclaimer" aria-label="Legal notice"><strong>For consenting adults · 18+ only</strong><p>Users are responsible for their conduct and shared content. Unlawful activity is prohibited. New text, photos and voice notes use a room recovery key; legacy messages and other features are not end-to-end encrypted. Avoid sharing sensitive information. <a href="/terms">Read the terms</a>.</p></aside>';
+const legal='<a class="link" href="/terms">Terms</a>'+privacyLink+'<a class="link" href="/acceptable-use">Acceptable use</a><a class="link" href="/refunds">Refunds</a><a class="link" href="/security">Security</a><a class="link" href="/grievance">Grievance &amp; support</a>';
+const legalNotice='<aside class="beta-disclaimer" aria-label="Legal notice"><strong>For consenting adults · 18+ only</strong><p>Users are responsible for their conduct and shared content. Unlawful activity is prohibited. New text, photos and voice notes are encrypted on participating devices; legacy messages and other features are not end-to-end encrypted. Avoid sharing sensitive information. <a href="/terms">Read the terms</a>.</p></aside>';
 const authLegal=legal.replace('href="/privacy.html"','href="/privacy.html" target="_blank" rel="noopener noreferrer"');
 const footer='<footer class="foot"><span class="foot-company"><span>Powered by</span><img src="orange-pixel.webp" alt="Orange Pixel" width="132" height="27"></span><span class="foot-legal">'+legal+'</span></footer>';
 const roomKeys=new Map();
@@ -80,7 +81,7 @@ function buyerSignup(){
   authShell('<h1>Google sign-in unavailable</h1><p class="muted">Google buyer verification needs the Supabase configuration and Google provider enabled. Email OTP is disabled.</p>'+legalNotice+'<button type="button" class="secondary" id="accountSignIn">Already registered? Account sign in</button>');
   $('accountSignIn').onclick=emailLogin;return;
  }
- authShell('<p class="step-label">'+(cfg.allowSignup?'BUYER REGISTRATION':'INVITATION-ONLY BETA')+'</p><h1>Verify your account</h1><p class="muted">Use Google for quick verification, then set up both permanent chat logins. No email code is needed when using Google.</p>'+legalNotice+'<div class="stack buyer-verification"><button type="button" class="primary google-sign-in" id="googleStart">Continue with Google</button>'+(cfg.emailOtpEnabled===true?'<button type="button" class="secondary" id="useEmailCode">Use email verification instead</button>':'')+'<button type="button" class="link" id="accountSignIn">Already registered? Account sign in</button></div>');
+ authShell('<p class="step-label">'+(cfg.allowSignup?'BUYER REGISTRATION':'REGISTRATION PAUSED')+'</p><h1>Verify your account</h1><p class="muted">Use Google for quick verification, then set up both permanent chat logins. No separate Just Us email code is needed when using Google; Google may require its own security check.</p>'+legalNotice+'<div class="stack buyer-verification"><button type="button" class="primary google-sign-in" id="googleStart">Continue with Google</button>'+(cfg.emailOtpEnabled===true?'<button type="button" class="secondary" id="useEmailCode">Use email verification instead</button>':'')+'<button type="button" class="link" id="accountSignIn">Already registered? Account sign in</button></div>');
  $('googleStart').onclick=()=>busy($('googleStart'),async()=>{
   const data=await localRequest('/api/session',{action:'google-start'});
   const next=new URL(data.url);
@@ -91,7 +92,7 @@ function buyerSignup(){
 }
 function emailSignup(){
  if(cfg.emailOtpEnabled!==true)return buyerSignup();
- authForm('emailForm','<p class="step-label">'+(cfg.allowSignup?'BUYER REGISTRATION':'INVITATION-ONLY ACCESS')+'</p><h1>Verify your email</h1><p class="muted">'+(cfg.allowSignup?'Enter your email to create or recover your buyer account. Verify the code to set up permanent couple logins.':'Ask Orange Pixel to approve your email first. If approved, an email code will allow you to set up your own login.')+'</p>'+legalNotice+'<label for="email">Email address</label><input type="email" id="email" autocomplete="email" required><button class="primary" type="submit">Send verification code</button><button type="button" class="link" id="accountSignIn">Already registered? Account sign in</button>',async()=>{
+ authForm('emailForm','<p class="step-label">'+(cfg.allowSignup?'BUYER REGISTRATION':'REGISTRATION PAUSED')+'</p><h1>Verify your email</h1><p class="muted">'+(cfg.allowSignup?'Enter your email to create or recover your buyer account. Verify the code to set up permanent couple logins.':'New registrations are paused. Existing buyers may use email verification to recover their login.')+'</p>'+legalNotice+'<label for="email">Email address</label><input type="email" id="email" autocomplete="email" required><button class="primary" type="submit">Send verification code</button><button type="button" class="link" id="accountSignIn">Already registered? Account sign in</button>',async()=>{
   const email=$('email').value.trim();await localRequest('/api/session',{action:'email-code',email});emailCode(email);
  });$('accountSignIn').onclick=emailLogin;
 }
@@ -105,7 +106,7 @@ function emailCode(email){
 }
 function ownerPasswordRecovery(){
  authForm('recoverOwner','<h1>Buyer verified</h1><p class="muted">Choose a new chat password, or continue to your space.</p><label for="newPw">New password</label><input id="newPw" type="password" autocomplete="new-password" required><label for="confirmNew">Confirm password</label><input id="confirmNew" type="password" autocomplete="new-password" required><button type="submit">Update password</button><button type="button" class="link" id="continueSpace">Continue without changing password</button>',async()=>{
- const pw=$('newPw').value;if(!newPasswordOk(pw,minimumPassword)||pw!==$('confirmNew').value)throw Error('Choose a unique password of at least 4 characters and confirm it.');
+ const pw=$('newPw').value;if(!newPasswordOk(pw,minimumPassword)||pw!==$('confirmNew').value)throw Error('Choose a unique password of at least ' + minimumPassword + ' characters and confirm it.');
  await localRequest('/api/session/password',{userId:user.id,password:pw});await dashboard();
  });$('continueSpace').onclick=dashboard;
 }
@@ -158,7 +159,7 @@ function ownerConsent(){
  });$('logout').onclick=logout
 }
 async function submitLegalAcceptance(){
- await rpc('ju18_accept',{p_version:'official-v1',p_adult:$('adult').checked,p_terms:$('termsAgree').checked,p_privacy:$('privacyAgree').checked});
+ await rpc('ju20_accept',{p_adult:$('adult').checked,p_terms:$('termsAgree').checked,p_privacy:$('privacyAgree').checked});
 }
 function independentConsent(){
  authForm('newConsent','<h1>Legal notice</h1><p class="muted">Each account holder must accept the current agreement personally before entering chat.</p>'+legalNotice+consentFields+'<button type="submit">Agree &amp; continue</button><button type="button" class="link" id="logout">Sign out</button>',async()=>{await submitLegalAcceptance();await dashboard()});
@@ -186,7 +187,7 @@ async function dashboard(){
 
   if(state.removed){panel('<h1>Account removed</h1><p>Access was disabled by Orange Pixel. Contact the operator for assistance.</p>');return}
   if(!state.eligible){if(state.internal||state.buyer_approved===false){panel('<h1>Account unavailable</h1><p>Sign out and verify your buyer email, or ask the operator for assistance.</p>');return}return ownerConsent()}
-  if(!await rpc('ju18_legal_status'))return independentConsent();
+  if(!await rpc('ju20_legal_status'))return independentConsent();
   if(!state.username)return chooseUsername();
   if(!state.has_trial&&state.owner){const chosen=state.requested_plan||'trial';panel('<h1>Start your '+esc(PLANS[chosen]?.name||'trial')+'</h1><p>'+esc(state.requested_days||2)+' days of access for both accounts. No automatic renewal.</p><button id="startTrial">Start access</button>');$('startTrial').onclick=()=>busy($('startTrial'),async()=>{await rpc('ju10_start_trial');await dashboard()});return}
   if(!state.space){if(state.owner&&state.active){panel('<h1>Open your private space</h1><p>Your active trial or grant will not be extended.</p><button id="reopen">Create new space</button>');$('reopen').onclick=()=>busy($('reopen'),async()=>{await rpc('ju10_start_trial');await dashboard()});return}return expired()}
@@ -195,14 +196,16 @@ async function dashboard(){
   if(buyerRoute()&&!state.owner){panel('<h1>Buyer dashboard</h1><p>Only the buyer can manage account setup. Your own chat login is ready.</p><a href="/">Open chat</a>');return}
   if(state.access&&state.partner)return buyerRoute()?buyerAccounts():chat();
   panel('<h1>Waiting for the other account</h1><p>Both participants must sign in independently and accept the latest agreement. If an account was removed, contact Orange Pixel.</p><button id="retry">Check again</button><button id="safety" class="quiet">Safety</button>');$('retry').onclick=dashboard;$('safety').onclick=safetyDialog;
+  const waitingVersion=screenVersion,waitingUid=user.id;let checkingPartner=false;
+  poll=setInterval(async()=>{if(checkingPartner||waitingVersion!==screenVersion||waitingUid!==user?.id||document.hidden)return;checkingPartner=true;try{const latest=await rpc('ju10_status');if(latest.access&&latest.partner&&waitingVersion===screenVersion&&waitingUid===user?.id)await dashboard()}catch{}finally{checkingPartner=false}},7000);
  }catch(e){if(e.code==='SESSION_ENDED')return;panel('<h1>Connection unavailable</h1><p class="muted">Try reconnecting. Your account and messages are unchanged.</p><button id="retry">Try again</button>');status(e.message);$('retry').onclick=dashboard}
 }
 function partnerFields(prefix='partner'){
- return '<label for="'+prefix+'User">Partner username</label><input id="'+prefix+'User" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="off"><label for="'+prefix+'Display">Partner display name</label><input id="'+prefix+'Display" minlength="2" maxlength="40" required><label for="'+prefix+'Pw">Permanent password</label><input id="'+prefix+'Pw" type="password" minlength="4" required autocomplete="new-password"><p class="hint">'+permanentHint+'</p><label for="'+prefix+'Confirm">Confirm password</label><input id="'+prefix+'Confirm" type="password" minlength="4" required autocomplete="new-password"><label class="check"><input id="'+prefix+'Authorized" type="checkbox" required> Both participants are adults (18+), both agreed to the terms and privacy policy, and account creation is authorized.</label>';
+ return '<label for="'+prefix+'User">Partner username</label><input id="'+prefix+'User" pattern="[A-Za-z0-9_]{3,24}" required autocomplete="off"><label for="'+prefix+'Display">Partner display name</label><input id="'+prefix+'Display" minlength="2" maxlength="40" required><label for="'+prefix+'Pw">Permanent password</label><input id="'+prefix+'Pw" type="password" minlength="'+minimumPassword+'" required autocomplete="new-password"><p class="hint">'+permanentHint+'</p><label for="'+prefix+'Confirm">Confirm password</label><input id="'+prefix+'Confirm" type="password" minlength="'+minimumPassword+'" required autocomplete="new-password"><label class="check"><input id="'+prefix+'Authorized" type="checkbox" required> Both participants are adults (18+), both agreed to the terms and privacy policy, and account creation is authorized.</label>';
 }
 function partnerData(prefix='partner'){
  const password=$(prefix+'Pw').value,confirmPassword=$(prefix+'Confirm').value;
- if(!newPasswordOk(password,minimumPassword)||password!==confirmPassword)throw Error('Choose matching passwords of at least 4 characters.');
+ if(!newPasswordOk(password,minimumPassword)||password!==confirmPassword)throw Error('Choose matching passwords of at least ' + minimumPassword + ' characters.');
  return {action:'create-partner',username:$(prefix+'User').value,display:$(prefix+'Display').value,password,confirmPassword,authorized:$(prefix+'Authorized').checked};
 }
 function connect(){
@@ -229,7 +232,8 @@ async function upgradeInfo(plan='basic'){
  const pending=rows.find(r=>r.status==='pending');
  const history=rows.length?'<h2>Payment history</h2>'+rows.map(r=>'<div class="account-card"><strong>'+esc(PLANS[r.plan]?.name)+' · ₹'+esc(r.amount)+'</strong><p>'+esc(r.status==='approved'?'Approved':r.status==='rejected'?'Rejected':'Pending verification')+' · '+esc(formatDate(r.submitted_at))+'</p><small>UPI reference: '+esc(r.reference)+'</small>'+(r.valid_until?'<p>Access until '+esc(formatDate(r.valid_until))+'</p>':'')+(r.status==='rejected'?'<p>'+esc(r.reason||'Contact support')+'</p>':'')+'</div>').join(''):'';
  if(pending){area.innerHTML='<div class="account-card"><h2>Payment pending verification</h2><p>Do not pay again. Orange Pixel will check the bank receipt before activating access.</p><button id="paymentRefresh" class="secondary">Check status</button></div>'+history;$('paymentRefresh').onclick=()=>upgradeInfo(plan);return}
- if(!cfg.paymentsEnabled){area.innerHTML='<p>Payment collection is not enabled. Do not send money. <a href="/grievance">Contact support</a> for access.</p>'+history;return}
+ if(!cfg.paymentsEnabled||!await rpc('ju20_payment_status')){if(!area.isConnected)return;area.innerHTML='<p>Payment collection is not enabled. Do not send money. <a href="/grievance">Contact support</a> for access.</p>'+history;return}
+ if(!area.isConnected)return;
  const activePaid=['basic','premium'].includes(state.plan)&&days(state.valid_until)>0;
  if(activePaid)plan=state.plan;
  area.innerHTML='<form id="paymentForm"><label for="paymentPlan">Subscription plan</label><select id="paymentPlan"><option value="basic">Basic · ₹49</option><option value="premium">Premium · ₹99</option></select><p id="paymentDetails" class="hint"></p><div class="account-card"><p>Payee UPI ID: <strong id="upiPayee"></strong></p><a id="upiPay" class="buyer-open-chat">Open UPI app</a><p class="hint">On devices without a UPI app, pay to the displayed UPI ID from an appropriate payment app. Verify the registered payee and exact amount before paying. Return here after a successful payment.</p></div><label for="paymentReference">UPI transaction reference ID (12 digits)</label><input id="paymentReference" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" autocomplete="off" required placeholder="12-digit UPI reference"><p class="hint">Find the reference/RRN in your successful bank payment details. Never share your PIN or OTP.</p><label class="check"><input id="paymentConfirm" type="checkbox" required> I confirm I paid the shown amount to the displayed UPI ID and accept the <a href="/terms" target="_blank" rel="noopener noreferrer">payment and refund terms</a>.</label><button type="submit">Submit for verification</button></form>'+history;
@@ -247,7 +251,7 @@ function planScreen(){panel('<h1>Your plan</h1><div class="plan-info"><div><stro
 function changePasswordScreen(){
  panel('<h1>Change my password</h1><p>Choose a private permanent password. For security, sign in again if your session is more than ten minutes old.</p><form id="changePwForm"><label for="oldPw">Current password</label><input id="oldPw" type="password" autocomplete="current-password" required><label for="changedPw">New password</label><input id="changedPw" type="password" minlength="4" autocomplete="new-password" required><label for="changedConfirm">Confirm password</label><input id="changedConfirm" type="password" minlength="4" autocomplete="new-password" required><p class="hint">'+permanentHint+'</p><button type="submit">Save password</button></form><button id="back" class="secondary">Back</button>');
  $('back').onclick=planScreen;$('changePwForm').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{
-  const password=$('changedPw').value;if(!newPasswordOk(password,minimumPassword)||password!==$('changedConfirm').value)throw Error('Choose matching passwords of at least 4 characters.');
+  const password=$('changedPw').value;if(!newPasswordOk(password,minimumPassword)||password!==$('changedConfirm').value)throw Error('Choose matching passwords of at least ' + minimumPassword + ' characters.');
   await localRequest('/api/session/password',{userId:user.id,currentPassword:$('oldPw').value,password});await logout();
  })};
 }
@@ -345,7 +349,7 @@ async function adminDashboard(){
   }else if(tab==='audit'){
    content.innerHTML='<div class="adm-card-head"><div><h2>Operator activity</h2><p>Latest '+audit.length+' grant and access changes</p></div></div><div class="adm-reports">'+(audit.length?audit.map(r=>{let info;try{info=JSON.parse(r.changes)}catch{info={action:r.changes}}return '<article class="adm-report"><div class="adm-report-top"><strong>'+esc(r.username||'Space owner')+'</strong><small>'+esc(dateLabel(r.created_at))+'</small></div><p>'+esc(String(info?.action||'Account change').replaceAll('_',' '))+(info?.days?' · '+esc(info.days)+' days':'')+'</p>'+(info?.reason?'<p class="adm-caption">'+esc(info.reason)+'</p>':'')+'<details><summary>Audit details</summary><dl><dt>Operator ID</dt><dd>'+esc(r.actor||'Unavailable')+'</dd><dt>Owner ID</dt><dd>'+esc(r.owner_id)+'</dd></dl></details></article>'}).join(''):'<p class="adm-empty">No access changes recorded.</p>')+'</div>';
   }else{
-   content.innerHTML='<div class="adm-card-head"><div><h2>Privacy &amp; security</h2><p>Current security capabilities</p></div></div><div class="adm-reports"><article class="adm-report"><strong>Account access</strong><p>Room-scoped access checks, administrator-only actions and an operator audit log.</p></article><article class="adm-report"><strong>Transport and storage</strong><p>Hosted Supabase connections use HTTPS and its platform storage encryption. Production deployment needs HTTPS.</p></article><article class="adm-report"><strong>Room-key encrypted content</strong><p>New text and media use device-side AES-GCM with a shared recovery code. Existing content, metadata, shared features and call signaling remain outside this protection. This implementation requires independent review and live staging tests before a production privacy claim.</p></article><article class="adm-report"><strong>Server secrets</strong><p>Keep .env out of public repositories. Rotate exposed secret keys and use separate admin credentials.</p></article></div>';
+   content.innerHTML='<div class="adm-card-head"><div><h2>Privacy &amp; security</h2><p>Current security capabilities</p></div></div><div class="adm-reports"><article class="adm-report"><strong>Account access</strong><p>Room-scoped access checks, administrator-only actions and an operator audit log.</p></article><article class="adm-report"><strong>Transport and storage</strong><p>Hosted Supabase connections use HTTPS and its platform storage encryption. Production deployment needs HTTPS.</p></article><article class="adm-report"><strong>Room-key encrypted content</strong><p>New text and media use device-side AES-GCM with automatic encrypted key delivery. Existing content, metadata, shared features and call signaling remain outside this protection. This implementation requires independent review and live staging tests before a production privacy claim.</p></article><article class="adm-report"><strong>Server secrets</strong><p>Keep .env out of public repositories. Rotate exposed secret keys and use separate admin credentials.</p></article></div>';
   }
  }
  function drawAppearance(content){
@@ -478,26 +482,62 @@ async function together(){
  }catch(e){if(e.code==='SESSION_ENDED'||version!==screenVersion)return;panel('<h1>Together is unavailable</h1><button id="back">Back to chat</button>');status(e.message);$('back').onclick=dashboard}
 }
 async function chat(){
- const space=state.space,uid=user.id,version=screenVersion,cacheId=uid+':'+space;
- const saved=roomKeys.get(cacheId);
+ const space=state.space,uid=user.id,owner=state.owner;
+ panel('<h1>Securing your conversation</h1><p>Setting up this device automatically. Your room key stays on trusted devices.</p>');
+ let version=screenVersion,room=null,checking=false,timer=null;
+ const active=()=>version===screenVersion&&user?.id===uid&&state?.space===space;
+ function openChat(imported){
+  if(!active())return;
+  clearInterval(timer);
+  show('', 'chat richchat');version=screenVersion;
+  const dispose=mountChat11({root:app,rpc:encryptedRoomRpc(rpc,{space,userId:uid,key:imported.key}),space,userId:uid,partner:state.partner,plan:state.plan,owner,onLogout:logout,onPlan:planScreen,onTogether:together,onSafety:safetyDialog,onSecurity:()=>securityDialog(room,uid),onFeedback:feedbackDialog,onAccessLost:dashboard});
+  let sharing=false;
+  async function share(){if(!active()||sharing||document.hidden)return;sharing=true;try{await room.autoShare()}catch{}finally{sharing=false}}
+  void share();const shareTimer=setInterval(share,7000);
+  chatDispose=()=>{clearInterval(shareTimer);dispose()};
+ }
+ async function check(){
+  if(!active()||checking)return;checking=true;
+  try{const key=await room.unlock();if(key&&active())openChat(key)}
+  catch(e){if(active())status(e.message)}
+  finally{checking=false}
+ }
  try{
-  const commitment=await rpc('ju18_room_crypto_status',{p_space:space});
-  if(version!==screenVersion||user?.id!==uid)return;
-  if(saved&&saved.commitment===commitment){show('', 'chat richchat');chatDispose=mountChat11({root:app,rpc:encryptedRoomRpc(rpc,{space,userId:uid,key:saved.key}),space,userId:uid,partner:state.partner,plan:state.plan,owner:state.owner,onLogout:logout,onPlan:planScreen,onTogether:together,onSafety:safetyDialog,onFeedback:feedbackDialog,onAccessLost:dashboard});return;}
-  roomKeys.delete(cacheId);
-  if(!commitment&&!state.owner){panel('<h1>Waiting for encryption setup</h1><p>Ask the buyer to sign in, generate the private room code, and share it with you in person or via a trusted secure channel. The code is never sent to Just Us.</p><button id="retry">Check again</button><button id="safety" class="quiet">Safety</button>');$('retry').onclick=dashboard;$('safety').onclick=safetyDialog;return}
-  const creating=!commitment;
-  panel('<h1>'+(creating?'Create your private room key':'Unlock your room')+'</h1><p>New text, photos and voice notes use a shared room key generated on your device. Existing history is not retroactively encrypted. Save the 43-character code securely and share it with your partner outside Just Us. If both lose it, Orange Pixel cannot recover your encrypted history. This key does not encrypt account activity, shared goals, reactions or call signaling.</p><form id="roomKeyForm"><label for="roomCode">Private room recovery code</label><input id="roomCode" '+(creating?'type="text" readonly':'type="password"')+' autocomplete="off" spellcheck="false" required maxlength="43">'+(creating?'<button id="copyRoomCode" type="button" class="secondary">Copy recovery code</button><label class="check"><input id="savedRoomCode" type="checkbox" required> I saved this code securely and will share it only with my intended partner.</label>':'')+'<button type="submit">'+(creating?'Set room key':'Unlock chat')+'</button></form><p class="hint">Do not send the recovery code through support, screenshots or ordinary chats. Compare codes directly with your partner.</p><button id="safety" class="quiet">Safety</button><a href="/terms">Privacy and security terms</a>');
-  $('safety').onclick=safetyDialog;
-  if(creating){$('roomCode').value=generateRoomCode();$('copyRoomCode').onclick=()=>busy($('copyRoomCode'),async()=>{await navigator.clipboard.writeText($('roomCode').value);status('Copied. Store it securely and clear your clipboard after saving.')})}
-  $('roomKeyForm').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button[type=submit]'),async()=>{
-   const imported=await importRoomCode($('roomCode').value.trim(),space);
-   const expected=creating?await rpc('ju18_room_crypto_init',{p_space:space,p_commitment:imported.commitment}):commitment;
-   if(expected!==imported.commitment)throw Error('Code does not match the room commitment. Check with your partner; do not share codes with support.');
-   if(user?.id!==uid||state.space!==space)return;
-   roomKeys.set(cacheId,imported);$('roomCode').value='';await dashboard()
-  })};
- }catch(e){if(e.code==='SESSION_ENDED'||version!==screenVersion)return;panel('<h1>Chat unavailable</h1><p>Encryption setup could not be confirmed. No unencrypted message will be sent.</p><button id="retry">Retry</button>');status(e.message);$('retry').onclick=dashboard}
+  room=await createRoomDevice(rpc,{uid,space,owner});if(!active())return;
+  const key=await room.unlock();if(!active())return;if(key){openChat(key);return}
+  const fp=await room.fingerprint();if(!active())return;
+  panel('<h1>Waiting for secure connection</h1><p>Keep Just Us open on both phones. First devices connect automatically. For a new browser, approve this device from an already unlocked chat under Security.</p><p class="hint">Device fingerprint</p><strong>'+esc(fp)+'</strong><button id="retry">Check now</button><details><summary>Recover an existing encrypted room</summary><p>Only needed if no trusted device can approve this one. If you have the original room recovery code, enter it privately to keep existing history.</p><form id="roomKeyForm"><label for="roomCode">Recovery code</label><input id="roomCode" type="password" autocomplete="off" spellcheck="false" maxlength="43" required><button type="submit">Restore chat</button></form></details><button id="safety" class="quiet">Safety</button>');
+  version=screenVersion;
+  $('retry').onclick=check;$('safety').onclick=safetyDialog;
+  $('roomKeyForm').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{const imported=await room.restore($('roomCode').value.trim());if(active()){$('roomCode').value='';openChat(imported)}})};
+  timer=setInterval(check,5000);poll=timer;
+ }catch(e){
+  if(!active()||e.code==='SESSION_ENDED')return;
+  panel('<h1>Chat unavailable</h1><p>Secure device setup could not be confirmed. No unencrypted message will be sent. Please use a supported browser with device storage enabled.</p><button id="retry">Retry</button>');
+  status(e.message);$('retry').onclick=dashboard;
+ }
+}
+async function securityDialog(room,uid){
+ if(document.querySelector('.ju-security-dialog'))return;
+ const d=document.createElement('dialog');d.className='ju-security-dialog';
+ d.innerHTML='<div class="dialog-head"><h2>Chat security</h2><button type="button" data-close>Close</button></div><p>First devices connect automatically using signed-in room accounts. For additional devices, compare the fingerprint directly before approving. Do not approve unfamiliar devices.</p><p><strong>This device</strong></p><p data-fingerprint></p><div data-devices></div><details><summary>Optional recovery backup</summary><p>Save this privately. Anyone with the code and access to the encrypted records may decrypt them. Orange Pixel cannot restore lost keys.</p><button type="button" data-reveal>Reveal recovery code</button><p data-recovery hidden></p></details><p class="hint">Legacy messages and other metadata may not be end-to-end encrypted. <a href="/security" target="_blank" rel="noopener">Security details</a></p><p role="status" data-status></p>';
+ document.body.append(d);d.addEventListener('close',()=>d.remove());d.querySelector('[data-close]').onclick=()=>d.close();
+ const output=d.querySelector('[data-status]');
+ d.querySelector('[data-reveal]').onclick=()=>{const p=d.querySelector('[data-recovery]');p.hidden=!p.hidden;p.textContent=p.hidden?'':room.recovery()||'Unavailable';};
+ d.showModal();
+ try{
+  d.querySelector('[data-fingerprint]').textContent=await room.fingerprint();
+  const roster=await room.list(),container=d.querySelector('[data-devices]');
+  for(const target of roster.devices.filter(x=>x.id!==room.device.id&&!x.sent)){
+   const fp=await fingerprint(target.public_key),item=document.createElement('div'),label=document.createElement('p'),button=document.createElement('button');
+   label.textContent=(target.user_id===uid?'Your account':'Partner account')+' · '+fp;
+   button.textContent='Approve device';button.type='button';button.onclick=async()=>{
+    if(!confirm('Have you compared this fingerprint with the intended device? '+fp))return;
+    button.disabled=true;try{await room.share(target);button.textContent='Approved';output.textContent='Encrypted key delivered.'}catch(e){output.textContent=e.message;button.disabled=false}
+   };item.append(label,button);container.append(item);
+  }
+  if(!container.children.length)container.textContent='No new device requests.';
+ }catch(e){output.textContent=e.message}
 }
 export function feedbackError(category,rating,message){
  if(!['review','bug','suggestion'].includes(category))return 'Choose a feedback category.';
@@ -525,6 +565,6 @@ async function init(){
   const session=await localRequest('/api/session');user=session.user;
   if(user){if(result==='ok'){const st=await rpc('ju10_status');if(st.username&&st.owner){ownerPasswordRecovery();return}}await dashboard();return;}
  }catch(e){if(adminRoute()||buyerRoute())status(e.message||'Could not connect. Try again.')}
- if(result){const messages={ok:'Sign-in session unavailable. Try Google again.',retry:'Google sign-in could not finish. Please try again.',disabled:'Google sign-in is not enabled.',busy:'Sign-in is temporarily rate limited. Wait a few minutes.',denied:'Buyer account setup is unavailable. Contact Orange Pixel.',email:'Google could not confirm ownership of this mailbox. Use a verified Gmail or Workspace account, or contact support.'};status(messages[result]||messages.retry)}
+ if(result){const messages={ok:'Sign-in session unavailable. Try Google again.',retry:'Google sign-in could not finish. Please try again.',disabled:'Google sign-in is not enabled.',busy:'Sign-in is temporarily rate limited. Wait a few minutes.',paused:'New registration is temporarily unavailable. Existing buyers can sign in.',denied:'Account setup is temporarily unavailable. Existing buyers can still sign in. Please contact support if you believe this is an error.',email:'Google could not confirm ownership of this mailbox. Use a verified Gmail or Workspace account, or contact support.'};status(messages[result]||messages.retry)}
 }
 if(app)init();

@@ -82,7 +82,7 @@ test('Google Workspace verified identity with matching hosted domain can enroll'
 });
 test('Google sign-in honors public signup switch and service-only buyer approval for existing, removed, partner and operator identities',async()=>{
  const denied=fixture({signup:false,registered:false}),r=await denied.callback(cookie(await denied.start()));
- assert.equal(r.headers.get('location'),'/buyer?google=denied');assert.doesNotMatch(r.headers.get('set-cookie'),/__Host-ju_session/);
+ assert.equal(r.headers.get('location'),'/buyer?google=paused');assert.doesNotMatch(r.headers.get('set-cookie'),/__Host-ju_session/);
  assert.equal(denied.calls.at(-1).body.p_allow_public,false);
  const allowed=fixture({signup:false,registered:true});
  assert.equal((await allowed.callback(cookie(await allowed.start()))).headers.get('location'),'/buyer?google=ok');
@@ -108,7 +108,7 @@ test('Google route is served by hosted HTTP with no-store and flag is opt-in',as
  assert.equal(loadDeployment({...env,JUSTUS_GOOGLE_SIGNIN:'false'},{hosted:true}).publicConfig.googleSignIn,false);
  assert.equal(loadDeployment(env,{hosted:true}).publicConfig.googleSignIn,true);
  const {server}=await createJustUsServer({env:{...env,JUSTUS_ALLOW_SIGNUP:"false"},hosted:true,fetcher:async url=>{
-  if(url.endsWith('ju19_price_ready'))return Response.json(true);
+  if(url.endsWith('ju20_release_ready'))return Response.json(true);
   throw Error('Unexpected '+url);
  }});
  server.listen(0,'127.0.0.1');await once(server,'listening');t.after(()=>server.close());

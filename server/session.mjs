@@ -6,8 +6,8 @@ import {newPasswordOk} from '../public/password-policy.js';
 import {authPassword,verifyPassword,ADMIN_MIN,CHAT_MIN} from './credentials.mjs';
 import {makeAccountManager} from './accounts.mjs';
 import {memoryAppearance,validAppearance} from './appearance.mjs';
-const RPCS=new Set('ju18_room_crypto_status ju18_room_crypto_init ju18_legal_status ju18_accept ju18_payment_list ju19_submit_payment ju18_admin_payments ju18_admin_payment_review ju13_submit_feedback ju13_admin_feedback ju13_admin_review_feedback ju13_admin_metrics ju12_admin_change ju12_admin_audit ju10_admin_list ju10_admin_mark_report ju10_admin_reports ju16_admin_set_removed ju10_choose_username ju10_owner_consent ju10_start_trial ju10_status ju10_together_get ju10_together_save ju9_close ju9_edit ju9_send ju11_call_action ju11_call_signal ju11_call_signals ju11_call_start ju11_get_media ju11_habit_add ju11_habit_delete ju11_habit_toggle ju11_habits_get ju11_react ju11_send_media ju11_sync'.split(' '));
-const READ_RETRY=new Set(['ju18_room_crypto_status','ju18_legal_status','ju18_payment_list','ju18_admin_payments','ju13_admin_feedback','ju13_admin_metrics','ju12_admin_audit','ju10_status','ju10_admin_list','ju10_admin_reports','ju10_together_get','ju11_sync','ju11_get_media','ju11_habits_get','ju11_call_signals']);
+const RPCS=new Set('ju20_payment_status ju20_legal_status ju20_accept ju20_device_register ju20_device_list ju20_device_share ju18_room_crypto_status ju18_room_crypto_init ju18_legal_status ju18_accept ju18_payment_list ju19_submit_payment ju18_admin_payments ju18_admin_payment_review ju13_submit_feedback ju13_admin_feedback ju13_admin_review_feedback ju13_admin_metrics ju12_admin_change ju12_admin_audit ju10_admin_list ju10_admin_mark_report ju10_admin_reports ju16_admin_set_removed ju10_choose_username ju10_owner_consent ju10_start_trial ju10_status ju10_together_get ju10_together_save ju9_close ju9_edit ju9_send ju11_call_action ju11_call_signal ju11_call_signals ju11_call_start ju11_get_media ju11_habit_add ju11_habit_delete ju11_habit_toggle ju11_habits_get ju11_react ju11_send_media ju11_sync'.split(' '));
+const READ_RETRY=new Set(['ju20_payment_status','ju20_legal_status','ju20_device_list','ju18_room_crypto_status','ju18_legal_status','ju18_payment_list','ju18_admin_payments','ju13_admin_feedback','ju13_admin_metrics','ju12_admin_audit','ju10_status','ju10_admin_list','ju10_admin_reports','ju10_together_get','ju11_sync','ju11_get_media','ju11_habits_get','ju11_call_signals']);
 const TTL=8*3600*1000,MAX=150,PER_USER=3;
 const adminOperation=n=>/^ju(?:10|12|13|16|18)_admin_/.test(n);
 const res=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
@@ -84,7 +84,7 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
  const sessions=state?.sessions||new Map();
  const persist=(id,s,force=true)=>{if(sessions.get(id)===s)state?.save(id,s,force)};
  const touch=(id,s)=>{s.touched=clock();persist(id,s,false)};
- const manageAccount=makeAccountManager({env,fetcher});
+ const manageAccount=makeAccountManager({env,fetcher,minPasswordLength});
  let authInFlight=0;
  let refreshBlockedUntil=state?.getCooldown()||0;
  function safeLog(...fields){console.warn('[Just Us]',...fields)}
@@ -138,7 +138,7 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
     return fail('Could not confirm this email. Please sign in again.',401);
    const registered=await registrationRpc(c,'ju17_register_verified_buyer',{p_uid:check.value.id,p_email:expectedEmail,p_allow_public:publicSignup});
    if(!registered.r.ok)return fail('Buyer setup temporarily unavailable. Please sign in and try again.',503);
-   if(registered.value!==true)return fail('Account setup is unavailable. Contact Orange Pixel.',403);
+   if(registered.value!==true)return fail(publicSignup?'Account setup unavailable. Contact support.':'New registration is paused. Try an existing account.',403,publicSignup?'ACCOUNT_RESTRICTED':'SIGNUP_PAUSED');
   }
   prune();
   const existing=sid(request);
@@ -203,7 +203,7 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
     if(exchanged.r.status===429)return googleRedirect('busy');
     if(!exchanged.r.ok)return googleRedirect('retry');
     const adopted=await adopt(c,request,exchanged.value,'google');
-    if(!adopted.ok)return googleRedirect(adopted.status===403?'denied':adopted.status===429?'busy':adopted.status===401?'email':'retry');
+    if(!adopted.ok)return googleRedirect(adopted.status===403?(publicSignup?'denied':'paused'):adopted.status===429?'busy':adopted.status===401?'email':'retry');
     return googleRedirect('ok',adopted.headers.get('set-cookie'));
    }catch(e){safeLog('google callback',e?.name||'Error');return googleRedirect('retry')}finally{authInFlight--}
   }
@@ -374,7 +374,7 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
    // Only constant, known database error messages are surfaced; never relay arbitrary details.
    if(['ju9_send','ju9_edit','ju11_send_media'].includes(data.name)){
     if(result.value?.message==='Encrypted message required')return fail('The server requires encrypted messages. Reload the latest Just Us client.',409,'ENCRYPTION_REQUIRED');
-    if(result.value?.message==='Room encryption setup required')return fail('Unlock the private room before sending. Reload chat and enter your recovery code.',409,'ROOM_KEY_REQUIRED');
+    if(result.value?.message==='Room encryption setup required')return fail('Secure this device before sending. Open chat again or approve the device from a trusted browser.',409,'ROOM_KEY_REQUIRED');
    }
    const message=result.value?.code==='PT429'?'Please slow down and try again.':result.value?.code==='42501'?'Access denied.':'Operation could not be completed. Check your input or access and try again.';
    return fail(message,result.value?.code==='PT429'?429:result.r.status,result.value?.code==='42501'?'ACCESS_DENIED':result.value?.code==='PT429'?'OP_RATE_LIMITED':'OPERATION_REJECTED');

@@ -6,4 +6,5 @@ if(node){
  const p=document.createElement('p');p.textContent='Grievance / abuse / legal requests: ';
  if(email){const a=document.createElement('a');a.href='mailto:'+email;a.textContent=email;p.append(a)}else p.append('Not configured — do not launch until a monitored contact is available.');
  node.append(p);
+ if(cfg.supportEmail&&cfg.supportEmail!==email){const support=document.createElement('p'),a=document.createElement('a');support.textContent='Account, billing and privacy support: ';a.href='mailto:'+cfg.supportEmail;a.textContent=cfg.supportEmail;support.append(a);node.append(support)}
 }

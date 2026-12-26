@@ -159,7 +159,7 @@ const toBase64=blob=>new Promise((resolve,reject)=>{const r=new FileReader();r.o
 function photoBlob(file){
  return new Promise((resolve,reject)=>{const url=URL.createObjectURL(file),im=new Image();im.onload=()=>{try{const scale=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*scale));c.height=Math.max(1,Math.round(im.height*scale));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?resolve(b):reject(Error('Unable to compress photo')),'image/jpeg',.77)}catch(e){reject(e)}finally{URL.revokeObjectURL(url)}};im.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Choose a supported image file.'))};im.src=url;});
 }
-export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,onPlan,onTogether,onSafety,onFeedback,onAccessLost}){
+export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,onPlan,onTogether,onSafety,onSecurity,onFeedback,onAccessLost}){
  root.innerHTML='<aside class="ju-rail"><div class="ju-brand"><span class="ju-brandmark"></span><div>Just Us<small>Orange Pixel</small></div></div><div class="ju-railroom"><span class="ju-railchat"></span><div><strong>Private conversation</strong><small>Chat for two</small></div></div><nav class="ju-nav" aria-label="Chat tools"></nav><div class="ju-railfooter"><span class="ju-railplan"></span></div></aside><header class="ju-header"><div class="ju-identity"><span class="ju-avatar"></span><div><strong id="ju-name"></strong><div class="ju-header-meta"><small id="ju-presence">Connecting…</small><span class="ju-together-count" hidden><span aria-hidden="true">♡</span><span class="ju-together-days"></span></span></div></div></div><div class="ju-callbuttons"></div></header><div class="ju-notice" role="status" hidden></div><div class="ju-list" aria-label="Messages"></div><div class="ju-record" hidden></div><form class="ju-compose"><button type="button" class="ju-icon ju-photo" title="Send photo" aria-label="Send photo"></button><input type="file" accept="image/*" hidden><input class="ju-text" placeholder="Write a message…" maxlength="2000" autocomplete="off" aria-label="Message"><button type="button" title="Record voice note" class="ju-icon ju-voice" hidden aria-label="Record voice note"></button><button class="ju-send" aria-label="Send message"></button></form>';
  const $=s=>root.querySelector(s),list=$('.ju-list'),notice=$('.ju-notice'),input=$('.ju-text'),file=$('input[type=file]');
  $('#ju-name').textContent=partner;
@@ -184,7 +184,7 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
  const attachDialog=(title)=>{const d=el('dialog','ju-dialog'+(dark?' ju-dark-dialog':''));const head=el('div','ju-dialoghead');head.append(el('h2','',title),iconButton('close','Close',()=>d.close(),'ju-soft ju-dialog-close'));d.append(head);document.body.append(d);dialogs.add(d);d.addEventListener('close',()=>{dialogs.delete(d);d.remove()});d.showModal();return d};
  function setPremium(on){premium=on;togetherCounter.setActive(on);for(const b of root.querySelectorAll('[data-premium]'))b.hidden=!on;$('.ju-voice').hidden=!on;if(!on&&rec){cancelled=true;if(rec.state!=='inactive')rec.stop()}}
  function addNav(symbol,label,fn,isPremium=false){const b=iconButton(symbol,label,fn,'ju-soft',true);if(isPremium){b.dataset.premium='1';b.hidden=true}$('.ju-nav').append(b)}
- addNav('habits','Habits',()=>run(openHabits),true);addNav('heart','Together',onTogether,true);addNav('history','Call history',openHistory);addNav('bell','Alerts',enableAlerts);if(owner)addNav('plan','Plan',onPlan);addNav('shield','Safety',onSafety);if(onFeedback)addNav('chat','Feedback',onFeedback);addNav('logout','Sign out',onLogout);
+ addNav('habits','Habits',()=>run(openHabits),true);addNav('heart','Together',onTogether,true);addNav('history','Call history',openHistory);addNav('bell','Alerts',enableAlerts);if(owner)addNav('plan','Plan',onPlan);addNav('shield','Safety',onSafety);if(onSecurity)addNav('lock','Security',onSecurity);if(onFeedback)addNav('chat','Feedback',onFeedback);addNav('logout','Sign out',onLogout);
  for(const [mode,symbol] of [['audio','phone'],['video','video']]){const b=iconButton(symbol,mode==='audio'?'Audio call':'Video call',()=>run(()=>startCall(mode),b),'ju-callbtn');b.title=mode==='audio'?'Audio call':'Video call';b.setAttribute('aria-label',b.title);b.dataset.premium='1';b.hidden=true;$('.ju-callbuttons').append(b)}
  const theme=iconButton(dark?'sun':'moon',dark?'Light theme':'Dark theme',()=>{dark=!dark;root.classList.toggle('ju-dark',dark);document.documentElement.dataset.theme=dark?'dark':'light';document.querySelector('meta[name="theme-color"]')?.setAttribute('content',dark?'#101010':'#FFFFFF');paintIcon(theme,dark?'sun':'moon',dark?'Light theme':'Dark theme');try{localStorage.setItem('justus-chat-theme',dark?'dark':'light')}catch{}},'ju-callbtn ju-theme');
  $('.ju-callbuttons').append(theme);
@@ -242,14 +242,14 @@ export function mountChat11({root,rpc,space,userId,partner,plan,owner,onLogout,o
   const sig=JSON.stringify([messages,data.peer_read,premium]);if(sig===revision)return;revision=sig;
   const near=list.scrollHeight-list.scrollTop-list.clientHeight<120,scroll=list.scrollTop;
   const existing=new Map(Array.from(list.children).filter(n=>n.dataset.mid).map(n=>[n.dataset.mid,n]));
-  const nodes=[];let previousDay='';
+  const nodes=[];if(messages.some(m=>m.legacy&&!m.deleted_at)){const legacy=el('div','ju-day','Older messages in this history may not be end-to-end encrypted.');legacy.dataset.mid='legacy-notice';nodes.push(legacy)}let previousDay='';
   for(const m of messages){
    const mine=m.sender_id===userId,id=String(m.id),rev=JSON.stringify([m,mine&&Number(data.peer_read)>=Number(m.id),premium]);
    const day=new Date(m.created_at).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
    if(day!==previousDay){const separator=existing.get('day:'+day)||el('div','ju-day',day);separator.dataset.mid='day:'+day;nodes.push(separator);previousDay=day;}
    const old=existing.get(id);if(old?.dataset.rev===rev){nodes.push(old);continue}
    const wrap=el('article','ju-message '+(mine?'mine':'theirs'));wrap.dataset.mid=id;wrap.dataset.rev=rev;
-   const bubble=el('div','ju-bubble');wrap.append(bubble);if(m.legacy&&!m.deleted_at)bubble.append(el('small','ju-meta','Legacy · not end-to-end encrypted'));
+   const bubble=el('div','ju-bubble');wrap.append(bubble);
    if(m.deleted_at)bubble.append(el('span','ju-deleted','Message deleted'));
    else if(m.media_kind){
     const container=el('div','ju-media');bubble.append(container);

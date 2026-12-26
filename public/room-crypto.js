@@ -1,4 +1,5 @@
-// Shared, randomly generated 256-bit room recovery secret. Never sent to the server.
+// Shared, randomly generated 256-bit room secret. Raw code never sent to the server.
+// Just Us 20 delivers encrypted key envelopes via device-crypto.js.
 // AES-GCM with fresh 96-bit nonces; AAD binds room, sender, content type and MIME.
 // No forward secrecy or independently audited key-exchange protocol. See SECURITY-17.md.
 const te=new TextEncoder(),td=new TextDecoder('utf-8',{fatal:true});

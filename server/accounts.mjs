@@ -8,7 +8,7 @@ const uuidOk=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 const validEmail=x=>typeof x==='string'&&x.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)&&!x.endsWith('@accounts.justus.invalid');
 const reasonOk=x=>typeof x==='string'&&x.trim().length>=3&&x.trim().length<=250;
 const outcome=(error,status=400)=>({error,status});
-export function makeAccountManager({env,fetcher=fetch}){
+export function makeAccountManager({env,fetcher=fetch,minPasswordLength=CHAT_MIN}){
  const secret=env.JUSTUS_SERVER_SECRET||env.SUPABASE_SERVICE_ROLE_KEY||'';
  return async function manage(c,s,data,rpc){
   if(!secret)return outcome('Account service unavailable.',503);
@@ -48,7 +48,7 @@ export function makeAccountManager({env,fetcher=fetch}){
   }
   if(data.action==='create-partner'){
    const owner=data.ownerId||s.user.id,username=typeof data.username==='string'?data.username.trim().toLowerCase():'',display=typeof data.display==='string'?data.display.trim():'';
-   if(!uuidOk(owner)||!/^[a-z0-9_]{3,24}$/.test(username)||display.length<2||display.length>40||!newPasswordOk(data.password,CHAT_MIN)||data.password!==data.confirmPassword||data.authorized!==true)return outcome('Enter a valid username, display name, matching password (4+ characters) and confirm partner permission.');
+   if(!uuidOk(owner)||!/^[a-z0-9_]{3,24}$/.test(username)||display.length<2||display.length>40||!newPasswordOk(data.password,minPasswordLength)||data.password!==data.confirmPassword||data.authorized!==true)return outcome('Enter a valid username, display name, matching password ('+minPasswordLength+'+ characters) and confirm partner permission.');
    const check=await rpc('ju16_partner_available',{p_owner:owner,p_username:username});
    if(!check.r.ok||check.value!==true)return outcome('Partner setup unavailable or username already taken. Check access and try another username.',409);
    const email=randomUUID()+'@accounts.justus.invalid';

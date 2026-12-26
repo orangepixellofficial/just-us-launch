@@ -1,0 +1,28 @@
+Just Us 20.0 release candidate — validation
+
+Node built-in test runner: 113 tests, 113 passed, 0 failed.
+Includes the inherited 107 tests for auth, Google flow, security, plans,
+message/media encryption, administrative actions, session behavior and
+UI contract assertions; updated expectations cover the new explicit
+"registration paused" response and v20 database readiness.
+Six additional tests cover device envelope encryption/tamper rejection,
+first device exchange, key retention in injected storage, additional
+device approval, old key recovery, SQL boundary checks and public/payment
+readiness gates.
+
+Tests use mock upstreams or static SQL assertions; no live migration.
+Actual browser smoke test attempted, but this environment lacked a
+Chromium executable. A mock two-phone browser script is included for
+testing on a machine with Playwright and Chromium installed.
+
+Production read-only check:
+- ju19_price_ready() returned true.
+- ju18_room_crypto_status and ju17_register_verified_buyer exist.
+- ju18_payment_control.enabled returned false.
+- Supabase security issue check returned no critical issues at the time
+  queried. This is not a security audit or guarantee.
+- No production data, configuration, payment status or deploy changed.
+
+Live migration, SQL RLS authorization tests, actual Google flow, real
+merchant payment test, mobile WebRTC/notification testing, legal review,
+and independent cryptography review remain pending. See START-HERE.txt.
