@@ -56,12 +56,12 @@ function planCards(){
  return '<div class="plans"><article class="plan-card featured"><h3>Free trial</h3><div class="price">₹0 <small>/ 2 days</small></div><p>Full Premium experience for both of you.</p><ul><li>Two separate accounts</li><li>Photo and voice notes</li><li>Audio &amp; video calls</li><li>Reactions, habits and Together</li><li>No payment or card</li></ul><button id="trial">Start free trial</button></article><article class="plan-card"><h3>Basic</h3><div class="price">₹49 <small>/ 30 days</small></div><p>Stay connected.</p><ul><li>Text and photo sharing</li><li>Reactions, read receipts and online status</li><li>Edit, delete and safety controls</li></ul><button class="secondary" id="basicInfo">Choose plan</button></article><article class="plan-card"><h3>Premium</h3><div class="price">₹99 <small>/ 30 days</small></div><p>Make the space your own.</p><ul><li>Everything in Basic</li><li>Voice notes, audio and video calls</li><li>Habits, shared goal and anniversary</li></ul><button class="secondary" id="premiumInfo">Choose plan</button></article></div>'
 }
 function landing(){
- show('<nav class="nav aurora-nav">'+brand+'<div class="nav-actions"><button class="quiet" id="goPlans">Plans</button><button class="secondary" id="navLogin">Chat login</button>'+themeButton+'</div></nav><main class="wrap aurora-landing"><section class="hero"><div class="hero-copy"><div class="welcome-brand"><img src="just-us-logo.webp" alt="" width="150" height="107"><span>Just Us</span></div><h1>A space for two.</h1><div class="seasonal-greeting"><span aria-hidden="true">✦</span> Christmas edition · Celebrate together</div><p>Your moments. Together.</p><div class="actions"><button id="getStarted">Get started</button><button class="secondary" id="heroLogin">Log in</button></div><button class="quiet partner-entry" id="partnerStart">Partner sign in</button> <a class="link" href="/buyer">Buyer dashboard</a><p class="hint">2 days free · No card · No automatic billing</p>'+legalNotice+'<p class="landing-privacy"><button data-dialog="terms" class="link" type="button">Terms of Service</button> · '+privacyLink+'</p></div><div class="visual" aria-label="Illustration of the Just Us chat interface"><div class="phone"><div class="phone-head"><div class="avatar">A</div><div><b>Alex</b><br><small><span class="preview-dot"></span> Online now</small></div><div class="preview-call">'+iconMarkup('video')+'</div></div><div class="preview-icon-row" aria-hidden="true">'+['habits','heart','history','bell','plan','shield','chat','logout'].map(iconMarkup).join('')+'</div><div class="preview-date">Today</div><div class="bubble theirs">Hey! Are you free later? 😊</div><div class="bubble mine">Yes! What do you have in mind?<small>10:05 · ✓✓</small></div><div class="bubble theirs">Movie night? Just the two of us.</div><div class="bubble mine">Perfect! 💛</div><div class="phone-compose"><span>Message…</span><span class="preview-send">'+iconMarkup('send')+'</span></div></div></div></section><section class="feature-strip" aria-label="What you can do"><article><span class="feature-icon">'+iconMarkup('chat')+'</span><div><h3>Your private space</h3><p>Two individual logins. Messages are restricted to your paired accounts in the app.</p></div></article><article><span class="feature-icon">'+iconMarkup('video')+'</span><div><h3>Hear each other</h3><p>Voice notes and audio or video calls.</p></div></article><article><span class="feature-icon">'+iconMarkup('heart')+'</span><div><h3>Grow together</h3><p>Shared habits, goals and your day count.</p></div></article></section><section id="plans"><div class="section-head"><div><h2>Make it your space.</h2><p class="muted">Try the full experience free for two days. Paid plans require purchase approval and verified UPI payment.</p></div></div>'+planCards()+'</section><section class="about-orange" id="about-orange-pixel" aria-labelledby="about-orange-title"><div class="about-orange-logo"><img src="orange-pixel.webp" alt="Orange Pixel" width="440" height="89" loading="lazy"></div><div class="about-orange-copy"><h2 id="about-orange-title">About Orange Pixel</h2><p>Orange Pixel is a technology startup focused on AI-powered digital products, web development and automation. Just Us is a product of Orange Pixel.</p></div></section></main>'+footer);
- $('goPlans').onclick=$('getStarted').onclick=()=>$('plans').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});$('navLogin').onclick=$('heroLogin').onclick=chatLogin;$('partnerStart').onclick=chatLogin;$('trial').onclick=()=>location.assign('/buyer');$('basicInfo').onclick=()=>upgradeInfo('basic');$('premiumInfo').onclick=()=>upgradeInfo('premium');
+ show('<nav class="nav aurora-nav">'+brand+'<div class="nav-actions"><button class="quiet" id="goPlans">Plans</button><button class="secondary" id="navLogin">Chat login</button>'+themeButton+'</div></nav><main class="wrap aurora-landing"><section class="hero"><div class="hero-copy"><div class="welcome-brand"><img src="just-us-logo.webp" alt="" width="150" height="107"><span>Just Us</span></div><h1>A space for two.</h1><div class="seasonal-greeting"><span aria-hidden="true">✦</span> Christmas edition · Celebrate together</div><p>Your moments. Together.</p><div class="actions"><button id="getStarted">Get started</button><button class="secondary" id="heroLogin">Log in</button></div><button class="quiet partner-entry" id="partnerStart">Partner sign in</button> <a class="link" href="/buyer">Buyer dashboard</a><p class="hint">2 days free · No card · No automatic billing</p>'+legalNotice+'<p class="landing-privacy"><button data-dialog="terms" class="link" type="button">Terms of Service</button> · '+privacyLink+'</p></div><div class="visual" aria-label="Illustration of the Just Us chat interface"><div class="phone"><div class="phone-head"><div class="avatar">A</div><div><b>Alex</b><br><small><span class="preview-dot"></span> Online now</small></div><div class="preview-call">'+iconMarkup('video')+'</div></div><div class="preview-icon-row" aria-hidden="true">'+['habits','heart','history','bell','plan','shield','chat','logout'].map(iconMarkup).join('')+'</div><div class="preview-date">Today</div><div class="bubble theirs">Hey! Are you free later? 😊</div><div class="bubble mine">Yes! What do you have in mind?<small>10:05 · ✓✓</small></div><div class="bubble theirs">Movie night? Just the two of us.</div><div class="bubble mine">Perfect! 💛</div><div class="phone-compose"><span>Message…</span><span class="preview-send">'+iconMarkup('send')+'</span></div></div></div></section><section class="feature-strip" aria-label="What you can do"><article><span class="feature-icon">'+iconMarkup('chat')+'</span><div><h3>Your private space</h3><p>Two individual logins. Messages are restricted to your paired accounts in the app.</p></div></article><article><span class="feature-icon">'+iconMarkup('video')+'</span><div><h3>Hear each other</h3><p>Voice notes and audio or video calls.</p></div></article><article><span class="feature-icon">'+iconMarkup('heart')+'</span><div><h3>Grow together</h3><p>Shared habits, goals and your day count.</p></div></article></section><section id="plans"><div class="section-head"><div><h2>Make it your space.</h2><p class="muted">Try the full experience free for two days. Paid plans activate after verified UPI payment.</p></div></div>'+planCards()+'</section><section class="about-orange" id="about-orange-pixel" aria-labelledby="about-orange-title"><div class="about-orange-logo"><img src="orange-pixel.webp" alt="Orange Pixel" width="440" height="89" loading="lazy"></div><div class="about-orange-copy"><h2 id="about-orange-title">About Orange Pixel</h2><p>Orange Pixel is a technology startup focused on AI-powered digital products, web development and automation. Just Us is a product of Orange Pixel.</p></div></section></main>'+footer);
+ $('getStarted').onclick=()=>location.assign('/buyer');$('goPlans').onclick=()=>$('plans').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});$('navLogin').onclick=$('heroLogin').onclick=chatLogin;$('partnerStart').onclick=chatLogin;$('trial').onclick=()=>location.assign('/buyer');$('basicInfo').onclick=()=>upgradeInfo('basic');$('premiumInfo').onclick=()=>upgradeInfo('premium');
 }
 async function localRequest(path,body){
- let res;try{res=await fetch(path,{credentials:'same-origin',...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})}catch{throw Error('Connection unavailable. Try again.')}
- let data;try{data=await res.json()}catch{throw Error('Open the updated local server first.')}
+ let res;try{res=await fetch(path,{credentials:'same-origin',signal:AbortSignal.timeout(path==='/api/accounts'?60000:45000),...(body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})})}catch{throw Error('Connection unavailable. Try again.')}
+ let data;try{data=await res.json()}catch{throw Error('The service is temporarily unavailable. Try again.')}
  if(!res.ok){const e=Error(data.error||'Request failed.');e.code=data.code;throw e}
  return data;
 }
@@ -71,29 +71,42 @@ async function rpc(name,args={}){
  try{const result=await localRequest('/api/rpc',{name,args,userId:id});if(user?.id!==id)throw Error('Account changed.');return result.data}
  catch(e){if(e.code==='SESSION_ENDED'&&user?.id===id){roomKeys.clear();user=null;state=null;(adminRoute()?adminLogin:chatLogin)();status('Your session ended. Please sign in again.')}throw e}
 }
-async function busy(button,fn){if(button)button.disabled=true;try{await fn()}catch(e){status(e?.message||'Something went wrong.')}finally{if(button)button.disabled=false}}
-async function api(body){let res;try{res=await fetch('/api/chat-auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}catch{throw Error('Local login server unavailable.')};let data;try{data=await res.json()}catch{throw Error('Run npm run dev in the new project folder.')};if(!res.ok){const e=Error(data.error||'Request failed.');e.code=data.code;throw e}return data}
-function authForm(id,inner,submit){authShell('<form id="'+id+'">'+inner+'</form>');$(id).onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button[type=submit]'),submit)}}
+async function busy(button,fn){
+ if(button?.disabled)return;
+ const version=screenVersion,original=button?.textContent;
+ if(button){button.disabled=true;button.textContent='Please wait…';button.setAttribute('aria-busy','true')}
+ try{await fn()}catch(e){if(version===screenVersion)status(e?.message||'Something went wrong.')}
+ finally{if(button){button.disabled=false;button.textContent=original;button.removeAttribute('aria-busy')}}
+}
+async function api(body){return localRequest('/api/chat-auth',body)}
+function authForm(id,inner,submit){
+ authShell('<form id="'+id+'">'+inner+'</form>');
+ const form=$(id);form.onsubmit=e=>{e.preventDefault();busy(form.querySelector('button[type=submit]'),submit)};
+ form.querySelectorAll('input[type=password]').forEach(input=>{
+  const toggle=document.createElement('button');toggle.type='button';toggle.className='password-toggle link';toggle.textContent='Show password';toggle.setAttribute('aria-controls',input.id);
+  toggle.onclick=()=>{const visible=input.type==='text';input.type=visible?'password':'text';toggle.textContent=visible?'Show password':'Hide password';toggle.setAttribute('aria-pressed',String(!visible))};input.after(toggle);
+ });
+}
 function buyerSignup(){
  if(!cfg.googleSignIn){
   if(cfg.emailOtpEnabled===true)return emailSignup();
-  authShell('<h1>Google sign-in unavailable</h1><p class="muted">Google buyer verification needs the Supabase configuration and Google provider enabled. Email OTP is disabled.</p>'+legalNotice+'<button type="button" class="secondary" id="accountSignIn">Already registered? Account sign in</button>');
-  $('accountSignIn').onclick=emailLogin;return;
+  authShell('<h1>Google sign-in unavailable</h1><p class="muted">Google buyer verification needs the Supabase configuration and Google provider enabled. Email OTP is disabled.</p>'+legalNotice+'<button type="button" class="secondary" id="accountSignIn">Already registered? Sign in</button>');
+  $('accountSignIn').onclick=chatLogin;return;
  }
- authShell('<p class="step-label">'+(cfg.allowSignup?'BUYER REGISTRATION':'REGISTRATION PAUSED')+'</p><h1>Verify your account</h1><p class="muted">Use Google for quick verification, then set up both permanent chat logins. No separate Just Us email code is needed when using Google; Google may require its own security check.</p>'+legalNotice+'<div class="stack buyer-verification"><button type="button" class="primary google-sign-in" id="googleStart">Continue with Google</button>'+(cfg.emailOtpEnabled===true?'<button type="button" class="secondary" id="useEmailCode">Use email verification instead</button>':'')+'<button type="button" class="link" id="accountSignIn">Already registered? Account sign in</button></div>');
+ authShell('<p class="step-label">'+(cfg.allowSignup?'BUYER REGISTRATION':'REGISTRATION PAUSED')+'</p><h1>Verify your account</h1><p class="muted">Use Google for quick verification, then set up both permanent chat logins. No separate Just Us email code is needed when using Google; Google may require its own security check.</p>'+legalNotice+'<div class="stack buyer-verification"><button type="button" class="primary google-sign-in" id="googleStart">Continue with Google</button>'+(cfg.emailOtpEnabled===true?'<button type="button" class="secondary" id="useEmailCode">Use email verification instead</button>':'')+'<button type="button" class="link" id="accountSignIn">Already registered? Sign in</button></div>');
  $('googleStart').onclick=()=>busy($('googleStart'),async()=>{
   const data=await localRequest('/api/session',{action:'google-start'});
   const next=new URL(data.url);
   if(next.origin!==cfg.url||next.pathname!=='/auth/v1/authorize'||next.searchParams.get('provider')!=='google')throw Error('Invalid Google sign-in response.');
   location.assign(next.href);
  });
- if($('useEmailCode'))$('useEmailCode').onclick=emailSignup;$('accountSignIn').onclick=emailLogin;
+ if($('useEmailCode'))$('useEmailCode').onclick=emailSignup;$('accountSignIn').onclick=chatLogin;
 }
 function emailSignup(){
  if(cfg.emailOtpEnabled!==true)return buyerSignup();
- authForm('emailForm','<p class="step-label">'+(cfg.allowSignup?'BUYER REGISTRATION':'REGISTRATION PAUSED')+'</p><h1>Verify your email</h1><p class="muted">'+(cfg.allowSignup?'Enter your email to create or recover your buyer account. Verify the code to set up permanent couple logins.':'New registrations are paused. Existing buyers may use email verification to recover their login.')+'</p>'+legalNotice+'<label for="email">Email address</label><input type="email" id="email" autocomplete="email" required><button class="primary" type="submit">Send verification code</button><button type="button" class="link" id="accountSignIn">Already registered? Account sign in</button>',async()=>{
+ authForm('emailForm','<p class="step-label">'+(cfg.allowSignup?'BUYER REGISTRATION':'REGISTRATION PAUSED')+'</p><h1>Verify your email</h1><p class="muted">'+(cfg.allowSignup?'Enter your email to create or recover your buyer account. Verify the code to set up permanent couple logins.':'New registrations are paused. Existing buyers may use email verification to recover their login.')+'</p>'+legalNotice+'<label for="email">Email address</label><input type="email" id="email" autocomplete="email" required><button class="primary" type="submit">Send verification code</button><button type="button" class="link" id="accountSignIn">Already registered? Sign in</button>',async()=>{
   const email=$('email').value.trim();await localRequest('/api/session',{action:'email-code',email});emailCode(email);
- });$('accountSignIn').onclick=emailLogin;
+ });$('accountSignIn').onclick=chatLogin;
 }
 function emailCode(email){
  authForm('emailCodeForm','<h1>Check your email</h1><p class="muted">Check your inbox and spam folder for the newest verification code. Only use the most recent code.</p><label for="emailCode">Email verification code</label><input id="emailCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" required><button class="primary" type="submit">Verify email</button><button class="link" type="button" id="resendCode">Send a new code</button><button class="link" type="button" id="emailStart">Use another email</button>',async()=>{
@@ -152,10 +165,46 @@ async function adminMfa(){
  }catch(e){status(e.message)}
 }
 const consentFields='<label class="check"><input type="checkbox" id="adult" required> I am at least 18 years old.</label><label class="check"><input type="checkbox" id="termsAgree" required> I accept the Terms of Service independently.</label><label class="check"><input type="checkbox" id="privacyAgree" required> I have read the Privacy Policy.</label><p class="consent-policy"><button data-dialog="terms" class="link" type="button">Read Terms of Service</button> · <a class="privacy-link" href="/privacy.html" target="_blank" rel="noopener noreferrer">Read Privacy Policy</a></p>';
-function ownerConsent(){
- authForm('ownerConsent','<p class="step-label">STEP 2 · ACCOUNT CONSENT</p><h1>Make it yours.</h1><label for="display">Display name</label><input id="display" minlength="2" maxlength="40" required>'+legalNotice+consentFields+'<button type="submit" class="primary">Continue</button><button type="button" class="link" id="logout">Sign out</button>',async()=>{
-  await rpc('ju10_owner_consent',{p_name:$('display').value,p_adult:$('adult').checked,p_terms:$('termsAgree').checked,p_privacy:$('privacyAgree').checked});await submitLegalAcceptance();await dashboard()
- });$('logout').onclick=logout
+function ownerConsent(){return completeOwnerSetup(true)}
+// The database remains authoritative. Each successful stage is checked on
+// resume, and passwords are never persisted to web storage.
+function completeOwnerSetup(needsConsent){
+ const startUid=user.id;
+ let savedPassword=false;
+ authForm('coupleSetup','<h1>Create your private space</h1><p class="muted">Create both permanent accounts. Your partner signs in independently with their own credentials.</p>'+
+ '<section class="setup-section"><h2>Your account</h2>'+
+ (needsConsent?'<label for="display">Your name</label><input id="display" minlength="2" maxlength="40" required autocomplete="name">':'')+
+ '<label for="username">Your username</label><input id="username" pattern="[A-Za-z0-9_]{3,24}" autocomplete="username" required>'+
+ '<label for="password">Your permanent password</label><input id="password" type="password" autocomplete="new-password" required minlength="'+minimumPassword+'">'+
+ '<label for="confirmPw">Confirm your password</label><input id="confirmPw" type="password" autocomplete="new-password" required minlength="'+minimumPassword+'"><p class="hint">'+permanentHint+'</p>'+
+ '<details><summary>Already set a password?</summary><label for="currentPw">Current password (only if previously set)</label><input id="currentPw" type="password" autocomplete="current-password"></details></section>'+
+ '<section class="setup-section"><h2>Partner account</h2>'+partnerFields()+'</section>'+
+ (needsConsent?legalNotice+consentFields:'')+
+ '<button type="submit" class="primary">Create our space</button><button type="button" class="link" id="logout">Sign out</button>',async()=>{
+  const version=screenVersion,check=()=>{if(user?.id!==startUid||version!==screenVersion)throw Error('Account setup was interrupted. Sign in to resume.')};
+  const name=$('username').value.trim().toLowerCase(),password=$('password').value,currentPassword=$('currentPw').value;
+  const details=partnerData();
+  if(name===details.username.trim().toLowerCase())throw Error('Choose different usernames for both accounts.');
+  if(!savedPassword&&(!newPasswordOk(password,minimumPassword)||password!==$('confirmPw').value))throw Error('Choose matching passwords of at least '+minimumPassword+' characters.');
+  let latest=await rpc('ju10_status');check();
+  if(latest.admin||latest.removed||latest.internal||latest.buyer_approved===false)throw Error('This account cannot create a space.');
+  if(latest.username&&!savedPassword){await dashboard();return}
+  if(needsConsent&&!latest.eligible){status('Saving your consent…');await rpc('ju10_owner_consent',{p_name:$('display').value,p_adult:$('adult').checked,p_terms:$('termsAgree').checked,p_privacy:$('privacyAgree').checked});check()}
+  if(!await rpc('ju21_legal_status')){check();if(!needsConsent)throw Error('Please accept the current terms before proceeding.');await submitLegalAcceptance();check()}
+  if(!savedPassword){status('Saving your login…');await localRequest('/api/session/password',{userId:startUid,password,currentPassword});check();savedPassword=true;
+    for(const id of ['password','confirmPw','currentPw']){const input=$(id);input.value='';input.required=false;input.disabled=true;input.placeholder='Saved'}
+  }
+  if(!latest.username){const actual=await rpc('ju10_choose_username',{p_name:name});check();if(actual!==name)throw Error('Your account already has a permanent username. Sign in to continue.')}
+  latest=await rpc('ju10_status');check();
+  if(!latest.owner||latest.username!==name)throw Error('Your account status changed. Sign in to resume.');
+  $('username').disabled=true;
+  if(!latest.has_trial){status('Starting your access…');await rpc('ju10_start_trial');check();latest=await rpc('ju10_status');check()}
+  if(!latest.active||!latest.space)throw Error('Your login is saved, but access could not start. Refresh or contact support.');
+  if(latest.member_count===1&&!latest.partner){status('Creating your permanent partner account…');await localRequest('/api/accounts',{userId:startUid,...details});check()}
+  // A retry after an ambiguous response reads the existing membership first.
+  await dashboard();
+  if($('statusMsg'))status('Accounts ready. Your username: '+name+' · Partner username: '+details.username.trim().toLowerCase()+'. Share only the partner’s credentials privately.');
+ });$('logout').onclick=logout;
 }
 async function submitLegalAcceptance(){
  await rpc('ju21_accept',{p_adult:$('adult').checked,p_terms:$('termsAgree').checked,p_privacy:$('privacyAgree').checked});
@@ -187,12 +236,13 @@ async function dashboard(){
   if(state.removed){panel('<h1>Account removed</h1><p>Access was disabled by Orange Pixel. Contact the operator for assistance.</p>');return}
   if(!state.eligible){if(state.internal||state.buyer_approved===false){panel('<h1>Account unavailable</h1><p>Sign out and verify your buyer email, or ask the operator for assistance.</p>');return}return ownerConsent()}
   if(!await rpc('ju21_legal_status'))return independentConsent();
-  if(!state.username)return chooseUsername();
+  if(!state.username)return state.owner&&!state.internal?completeOwnerSetup(false):chooseUsername();
   if(!state.has_trial&&state.owner){const chosen=state.requested_plan||'trial';panel('<h1>Start your '+esc(PLANS[chosen]?.name||'trial')+'</h1><p>'+esc(state.requested_days||2)+' days of access for both accounts. No automatic renewal.</p><button id="startTrial">Start access</button>');$('startTrial').onclick=()=>busy($('startTrial'),async()=>{await rpc('ju10_start_trial');await dashboard()});return}
   if(!state.space){if(state.owner&&state.active){panel('<h1>Open your private space</h1><p>Your active trial or grant will not be extended.</p><button id="reopen">Create new space</button>');$('reopen').onclick=()=>busy($('reopen'),async()=>{await rpc('ju10_start_trial');await dashboard()});return}return expired()}
   if(!state.active)return expired();
   if(state.owner&&!state.partner&&state.member_count===1)return connect();
   if(buyerRoute()&&!state.owner){panel('<h1>Buyer dashboard</h1><p>Only the buyer can manage account setup. Your own chat login is ready.</p><a href="/">Open chat</a>');return}
+  if(buyerRoute()&&state.owner&&state.member_count===2&&state.partner)return buyerAccounts();
   if(state.access&&state.partner){if(buyerRoute())return buyerAccounts();if(await rpc('ju21_room_ready',{p_space:state.space}))return chat();}
   panel('<h1>Waiting for the other account</h1><p>Both participants must sign in independently and accept the updated privacy terms before standard chat begins. If an account was removed, contact Orange Pixel.</p><button id="retry">Check again</button><button id="safety" class="quiet">Safety</button>');$('retry').onclick=dashboard;$('safety').onclick=safetyDialog;
   const waitingVersion=screenVersion,waitingUid=user.id;let checkingPartner=false;
@@ -217,44 +267,29 @@ function connect(){
  $('safety').onclick=safetyDialog;$('plan').onclick=planScreen;
 }
 function buyerAccounts(){
- panel('<p class="ready">✓ '+esc(PLANS[state.plan]?.name||'Active')+' · '+days(state.valid_until)+' days remaining</p><h1>Your couple accounts</h1><div class="account-card"><h3>Your account</h3><strong>'+esc(state.username)+'</strong><p class="hint">Permanent login ready</p></div><div class="account-card"><h3>Partner account</h3><strong>'+esc(state.partner)+'</strong><p class="hint">Permanent login ready. No code or additional activation required.</p></div><div class="stack"><a href="/" class="buyer-open-chat">Open chat</a><button id="plan" class="secondary">View plan</button><button id="safety" class="quiet">Safety</button></div>');
+ panel('<p class="ready">✓ '+esc(PLANS[state.plan]?.name||'Active')+' · '+days(state.valid_until)+' days remaining</p><h1>Your couple accounts</h1><div class="account-card"><h3>Your account</h3><strong>'+esc(state.username)+'</strong><p class="hint">Permanent login ready</p></div><div class="account-card"><h3>Partner account</h3><strong>'+esc(state.partner)+'</strong><p class="hint">Permanent login ready. Your partner signs in with the username and password you created, then independently accepts the terms.</p></div><div class="stack"><a href="/" class="buyer-open-chat">Open chat</a><button id="plan" class="secondary">View plan</button><button id="safety" class="quiet">Safety</button></div>');
  $('plan').onclick=planScreen;$('safety').onclick=safetyDialog;
 }
 function instagram(){const raw=cfg.instagramUrl||'';try{const u=new URL(raw);if(u.protocol==='https:'&&['instagram.com','www.instagram.com'].includes(u.hostname))return u.href}catch{}return null}
 async function upgradeInfo(plan='basic'){
- if(!user){panel('<h1>'+esc(PLANS[plan].name)+'</h1><p>Sign in or start your two-day free trial, then request approval for this paid plan in your buyer dashboard.</p><a href="/buyer">Buyer sign in</a><button id="back" class="secondary">Back</button>');$('back').onclick=landing;return}
+ if(!user){panel('<h1>'+esc(PLANS[plan].name)+'</h1><p>Sign in or start your two-day free trial, then choose this paid plan in your buyer dashboard.</p><a href="/buyer">Buyer sign in</a><button id="back" class="secondary">Back</button>');$('back').onclick=landing;return}
  if(!state?.owner||!state.has_trial||state.suspended){panel('<h1>Subscription access</h1><p>Only the buyer of an eligible, unsuspended account can request a paid plan.</p><button id="back">Back</button>');$('back').onclick=dashboard;return}
- panel('<h1>Choose your subscription</h1><p class="muted">30 days for both accounts. Request purchase approval before paying; no automatic renewal.</p><div id="paymentArea"><p>Loading payment history…</p></div><button class="secondary" id="back">Back</button>');
+ panel('<h1>Choose your subscription</h1><p class="muted">30 days for both accounts. Pay via UPI and submit your reference. Access starts only after bank verification; no automatic renewal.</p><div id="paymentArea"><p>Loading payment history…</p></div><button class="secondary" id="back">Back</button>');
  $('back').onclick=dashboard;const area=$('paymentArea');
  try{
  const rows=await rpc('ju18_payment_list');if(!area.isConnected)return;
  const pending=rows.find(r=>r.status==='pending');
- const history=rows.length?'<h2>Payment history</h2>'+rows.map(r=>'<div class="account-card"><strong>'+esc(PLANS[r.plan]?.name)+' · ₹'+esc(r.amount)+'</strong><p>'+esc(r.status==='approved'?'Approved':r.status==='rejected'?'Rejected':'Pending verification')+' · '+esc(formatDate(r.submitted_at))+'</p><small>UPI reference: '+esc(r.reference)+'</small>'+(r.valid_until?'<p>Access until '+esc(formatDate(r.valid_until))+'</p>':'')+(r.status==='rejected'?'<p>'+esc(r.reason||'Contact support')+'</p>':'')+'</div>').join(''):'';
+ const history=rows.length?'<h2>Payment history</h2>'+rows.map(r=>'<div class="account-card"><strong>'+esc(PLANS[r.plan]?.name)+' · ₹'+esc(r.amount)+'</strong><p>'+esc(r.status==='approved'?'Approved':r.status==='rejected'?(r.refunded_at?'Refund recorded':'Rejected · refund review'):'Pending verification')+' · '+esc(formatDate(r.submitted_at))+'</p><small>UPI reference: '+esc(r.reference)+'</small>'+(r.valid_until?'<p>Access until '+esc(formatDate(r.valid_until))+'</p>':'')+(r.status==='rejected'?'<p>'+esc(r.reason||'Contact support')+'</p>'+(r.refunded_at?'<p>Refund recorded: ₹'+esc(r.refund_amount)+' · '+esc(r.refund_reference)+'</p>':'<p>Contact support to reconcile any confirmed bank credit. Do not pay again until it is resolved.</p>'):'')+'</div>').join(''):'';
  if(pending){area.innerHTML='<div class="account-card"><h2>Payment pending verification</h2><p>Do not pay again. Orange Pixel will check the bank receipt before activating access.</p><button id="paymentRefresh" class="secondary">Check status</button></div>'+history;$('paymentRefresh').onclick=()=>upgradeInfo(plan);return}
  if(!cfg.paymentsEnabled||!await rpc('ju20_payment_status')){if(!area.isConnected)return;area.innerHTML='<p>Payment collection is not enabled. Do not send money. <a href="/grievance">Contact support</a> for access.</p>'+history;return}
- const invitation=await rpc('ju23_purchase_status');if(!area.isConnected)return;
- const activePaid=['basic','premium'].includes(state.plan)&&days(state.valid_until)>0;
+ let activePaid=['basic','premium'].includes(state.plan)&&days(state.valid_until)>0;
  if(activePaid)plan=state.plan;
- if(invitation.status==='pending'){
-  area.innerHTML='<div class="account-card"><h2>Purchase approval pending</h2><p>Your '+esc(PLANS[invitation.plan]?.name)+' request is awaiting review. Do not pay yet. Any remaining free trial or paid access continues normally.</p><button id="purchaseRefresh" class="secondary">Check status</button></div>'+history;
-  $('purchaseRefresh').onclick=()=>upgradeInfo(invitation.plan);return;
- }
- if(invitation.status==='rejected'&&Date.parse(invitation.retry_at)>Date.now()){
-  area.innerHTML='<div class="account-card"><h2>Purchase request declined</h2><p>Do not pay. Your existing access remains unchanged. Contact support or request again after '+esc(formatDate(invitation.retry_at))+'.</p><a href="/grievance">Contact support</a><button id="purchaseRefresh" class="secondary">Check status</button></div>'+history;
-  $('purchaseRefresh').onclick=()=>upgradeInfo(plan);return;
- }
- if(invitation.status!=='approved'){
-  area.innerHTML='<form id="purchaseRequest"><label for="requestPlan">Select plan</label><select id="requestPlan"><option value="basic">Basic · ₹49 / 30 days</option><option value="premium">Premium · ₹99 / 30 days</option></select><p>Request permission to purchase. Orange Pixel must approve this plan before checkout is available. Do not send money before approval.</p><button type="submit">Request purchase approval</button></form>'+history;
-  const select=$('requestPlan');select.value=plan;select.disabled=activePaid;
-  $('purchaseRequest').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{await rpc('ju23_request_purchase',{p_plan:select.value});await upgradeInfo(select.value)})};return;
- }
- plan=invitation.plan;
- const checkout=await rpc('ju23_checkout_allowed',{p_plan:plan});if(!area.isConnected)return;
- area.innerHTML='<form id="paymentForm"><h2>Purchase approved</h2><label for="paymentPlan">Approved subscription plan</label><select id="paymentPlan"><option value="basic">Basic · ₹49</option><option value="premium">Premium · ₹99</option></select><p id="paymentDetails" class="hint"></p><div class="account-card"><p>Payee UPI ID: <strong id="upiPayee"></strong></p><a id="upiPay" class="buyer-open-chat">Open UPI app</a><p class="hint">On devices without a UPI app, pay to the displayed UPI ID from an appropriate payment app. Verify the registered payee and exact amount before paying. Return here after a successful payment.</p></div><label for="paymentReference">UPI transaction reference ID (12 digits)</label><input id="paymentReference" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" autocomplete="off" required placeholder="12-digit UPI reference"><p class="hint">Find the reference/RRN in your successful bank payment details. Never share your PIN or OTP.</p><label class="check"><input id="paymentConfirm" type="checkbox" required> I confirm I paid the shown amount to the displayed UPI ID and accept the <a href="/terms" target="_blank" rel="noopener noreferrer">payment and refund terms</a>.</label><button type="submit">Submit for verification</button></form>'+history;
- const select=$('paymentPlan');select.value=plan;select.disabled=true;
+ let checkout;try{checkout=await rpc('ju24_checkout_allowed',{p_plan:plan})}catch(e){if(e.code!=='ACCESS_DENIED'||activePaid)throw e;plan=plan==='basic'?'premium':'basic';checkout=await rpc('ju24_checkout_allowed',{p_plan:plan});activePaid=true}if(!area.isConnected)return;
+ area.innerHTML='<form id="paymentForm"><h2>Choose your plan</h2><label for="paymentPlan">Subscription plan</label><select id="paymentPlan"><option value="basic">Basic · ₹49</option><option value="premium">Premium · ₹99</option></select><p id="paymentDetails" class="hint"></p><div class="account-card"><p>Payee UPI ID: <strong id="upiPayee"></strong></p><a id="upiPay" class="buyer-open-chat">Open UPI app</a><p class="hint">On devices without a UPI app, pay to the displayed UPI ID from an appropriate payment app. Verify the registered payee and exact amount before paying. Return here after a successful payment.</p></div><label for="paymentReference">UPI transaction reference ID (12 digits)</label><input id="paymentReference" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" autocomplete="off" required placeholder="12-digit UPI reference"><p class="hint">Find the reference/RRN in your successful bank payment details. Never share your PIN or OTP.</p><label class="check"><input id="paymentConfirm" type="checkbox" required> I confirm I paid the shown amount to the displayed UPI ID and accept the <a href="/terms" target="_blank" rel="noopener noreferrer">payment and refund terms</a>.</label><button type="submit">Submit for verification</button></form>'+history;
+ const select=$('paymentPlan');select.value=plan;select.disabled=activePaid;
  $('upiPayee').textContent=checkout.upiId;
  const draw=()=>{const chosen=select.value,amount=PAYMENT_PLANS[chosen];$('paymentDetails').textContent=chosen==='basic'?'Text, photos, reactions and safety controls.':'Everything in Basic, plus voice notes, calls and shared features.';$('upiPay').href=paymentLink(checkout.upiId,chosen);$('upiPay').textContent='Pay ₹'+amount+' via UPI';$('paymentReference').value='';$('paymentConfirm').checked=false};
- select.onchange=draw;draw();
+ select.onchange=()=>upgradeInfo(select.value);draw();
  $('paymentForm').onsubmit=e=>{e.preventDefault();busy(e.target.querySelector('button'),async()=>{
  const reference=$('paymentReference').value.trim();if(!validReference(reference)||!$('paymentConfirm').checked)throw Error('Confirm payment and enter a valid 12-digit reference.');
  await rpc('ju19_submit_payment',{p_plan:select.value,p_reference:reference,p_quote_amount:PAYMENT_PLANS[select.value]});await upgradeInfo(select.value);
@@ -295,23 +330,45 @@ export function adminChangeError(action,days,reason){
  else if(days!==null)return 'This action does not accept a duration.';
  return '';
 }
+// Bound dashboard reads below the server's five-operation per-user ceiling.
+export const ADMIN_READS={accounts:'ju10_admin_list',activity:'ju13_admin_metrics',reports:'ju10_admin_reports',audit:'ju12_admin_audit',feedback:'ju13_admin_feedback',payments:'ju18_admin_payments'};
+export async function loadAdminReads(call,{keys=Object.keys(ADMIN_READS),active=()=>true,onResult=()=>{}}={}){
+ const queue=[...new Set(keys)].filter(k=>Object.hasOwn(ADMIN_READS,k));const results={};
+ async function worker(){
+  while(queue.length&&active()){
+   const key=queue.shift();let result;
+   try{
+    const value=await call(ADMIN_READS[key]);
+    if(key==='activity'?(!value||typeof value!=='object'||Array.isArray(value)):!Array.isArray(value))throw Error('Unexpected data response.');
+    result={ok:true,value};
+   }catch(error){result={ok:false,error:error?.message||'Request failed.'}}
+   if(!active())return;
+   results[key]=result;onResult(key,result);
+  }
+ }
+ await Promise.all([worker(),worker()]);
+ return results;
+}
 const adminLabels={trial:'Free trial',basic:'Basic grant',premium:'Premium grant',suspended:'Suspended',expired:'Expired',removed:'Removed',setup:'Awaiting setup'};
 const adminChip=(key)=>'<span class="adm-chip adm-'+key+'">'+esc(adminLabels[key]||key)+'</span>';
 const adminIcon=(name)=>iconMarkup(name);
 async function adminDashboard(){
  if(!user||state?.admin!==true||!adminRoute())return;
- show('<div class="adm-shell"><aside class="adm-side"><div class="adm-brand">'+brand+'</div><div class="adm-nav"><button id="admActivity" aria-label="Live activity" title="Live activity">'+adminIcon('activity')+'<span class="adm-nav-label">Live activity</span></button><button id="admAccounts" aria-label="Accounts" title="Accounts" aria-current="page">'+adminIcon('users')+'<span class="adm-nav-label">Accounts</span></button><button id="admReports" aria-label="Safety reports" title="Safety reports">'+adminIcon('shield')+'<span class="adm-nav-label">Safety reports</span><span id="admPending" class="adm-nav-count" hidden></span></button><button id="admFeedback" aria-label="User feedback" title="User feedback">'+adminIcon('chat')+'<span class="adm-nav-label">User feedback</span><span class="adm-nav-count" id="admFeedbackPending" hidden></span></button><button id="admAudit" aria-label="Audit log" title="Audit log">'+adminIcon('document')+'<span class="adm-nav-label">Audit log</span></button><button id="admPayments" aria-label="Payments" title="Payments">'+adminIcon('plan')+'<span class="adm-nav-label">Payments</span></button><button id="admAppearance" aria-label="Site appearance" title="Site appearance">'+adminIcon('appearance')+'<span class="adm-nav-label">Site appearance</span></button><button id="admPrivacy" aria-label="Privacy &amp; security" title="Privacy &amp; security">'+adminIcon('lock')+'<span class="adm-nav-label">Privacy &amp; security</span></button></div><div class="adm-side-bottom"><span class="adm-operator">Operator console</span>'+themeButton+'<button id="admLogout" aria-label="Sign out" title="Sign out">'+adminIcon('logout')+'<span class="adm-nav-label">Sign out</span></button></div></aside><section class="adm-main" aria-label="Administration"><header class="adm-head"><div><p class="adm-context">Orange Pixel / Administration</p><h1>Accounts</h1></div><button id="admRefresh" class="adm-secondary">'+adminIcon('refresh')+' Refresh</button></header><div class="adm-metrics" id="admMetrics" aria-label="Account summary"></div><div class="adm-notice">Public two-day trials need no operator approval. Paid purchases and bank receipts require separate approval.</div><div id="admStatus" class="adm-status" role="status" hidden></div><section class="adm-card" id="admContent" aria-label="Account management"><p class="adm-empty">Loading accounts…</p></section><p class="adm-foot">Activity counts use all records. Account, report, feedback and audit lists show up to 100 recent records.</p></section></div>','admin-page');
+ show('<div class="adm-shell"><aside class="adm-side"><div class="adm-brand">'+brand+'</div><div class="adm-nav"><button id="admActivity" aria-label="Live activity" title="Live activity">'+adminIcon('activity')+'<span class="adm-nav-label">Live activity</span></button><button id="admAccounts" aria-label="Accounts" title="Accounts" aria-current="page">'+adminIcon('users')+'<span class="adm-nav-label">Accounts</span></button><button id="admReports" aria-label="Safety reports" title="Safety reports">'+adminIcon('shield')+'<span class="adm-nav-label">Safety reports</span><span id="admPending" class="adm-nav-count" hidden></span></button><button id="admFeedback" aria-label="User feedback" title="User feedback">'+adminIcon('chat')+'<span class="adm-nav-label">User feedback</span><span class="adm-nav-count" id="admFeedbackPending" hidden></span></button><button id="admAudit" aria-label="Audit log" title="Audit log">'+adminIcon('document')+'<span class="adm-nav-label">Audit log</span></button><button id="admPayments" aria-label="Payments" title="Payments">'+adminIcon('plan')+'<span class="adm-nav-label">Payments</span></button><button id="admAppearance" aria-label="Site appearance" title="Site appearance">'+adminIcon('appearance')+'<span class="adm-nav-label">Site appearance</span></button><button id="admPrivacy" aria-label="Privacy &amp; security" title="Privacy &amp; security">'+adminIcon('lock')+'<span class="adm-nav-label">Privacy &amp; security</span></button></div><div class="adm-side-bottom"><span class="adm-operator">Operator console</span>'+themeButton+'<button id="admLogout" aria-label="Sign out" title="Sign out">'+adminIcon('logout')+'<span class="adm-nav-label">Sign out</span></button></div></aside><section class="adm-main" aria-label="Administration"><header class="adm-head"><div><p class="adm-context">Orange Pixel / Administration</p><h1>Accounts</h1></div><button id="admRefresh" class="adm-secondary">'+adminIcon('refresh')+' Refresh</button></header><div class="adm-metrics" id="admMetrics" aria-label="Account summary"></div><div class="adm-notice">Two-day trials start automatically. Only verified bank payments activate subscriptions.</div><div id="admStatus" class="adm-status" role="status" hidden></div><section class="adm-card" id="admContent" aria-label="Account management"><p class="adm-empty">Loading accounts…</p></section><p class="adm-foot">Activity counts use all records. Account, report, feedback and audit lists show up to 100 recent records.</p></section></div>','admin-page');
  const version=screenVersion,active=()=>version===screenVersion&&!!user&&state?.admin===true&&adminRoute();
- let rows=[],reports=[],audit=[],feedback=[],payments=[],applications=[],metrics=null,feedbackFilter='pending',metricsLoading=false,tab='accounts',filter='all',query='',reportFilter='pending',loaded=false,loading=false,mutating=false,dialog=null,appearanceDraft=siteAppearance,appearanceLoading=false,appearanceConfirmed=false;
+ let rows=[],reports=[],audit=[],feedback=[],payments=[],metrics=null,feedbackFilter='pending',metricsLoading=false,tab='accounts',filter='all',query='',reportFilter='pending',loading=false,mutating=false,dialog=null,appearanceDraft=siteAppearance,appearanceLoading=false,appearanceConfirmed=false;
+ const readState={},readError={};
+ const tabKeys=()=>Object.hasOwn(ADMIN_READS,tab)?[tab]:[];
+ const fresh=(k)=>readState[k]==='ready',has=(k)=>fresh(k)||readState[k]==='stale';
  const node=id=>$(id);
  const setStatus=(message,type='info')=>{if(!active())return;const n=node('admStatus');n.textContent=message;n.hidden=!message;n.dataset.kind=type};
- const setLocks=()=>{if(active()){node('admRefresh').disabled=loading||mutating;node('admLogout').disabled=mutating;node('admContent').querySelectorAll('[data-manage],[data-review],[data-feedback-review],[data-payment-approve],[data-payment-reject],[data-application-approve],[data-application-reject],#admAddBuyer').forEach(b=>b.disabled=loading||mutating)}};
+ const setLocks=()=>{if(active()){node('admRefresh').disabled=loading||mutating||metricsLoading;node('admLogout').disabled=mutating;node('admContent').querySelectorAll('[data-manage],[data-review],[data-feedback-review],[data-payment-approve],[data-payment-reject],[data-refund],#admAddBuyer').forEach(b=>b.disabled=loading||mutating||metricsLoading||tabKeys().some(k=>!fresh(k)))}};
  const dateLabel=(d)=>d&&Number.isFinite(Date.parse(d))?formatDate(d):'—';
  function drawMetrics(){
   const c=adminSummary(rows,reports);
-  const tiles=[['Space owners',c.owners,'plan','Approved buyer records'],['Free trials',c.trial,'history','Currently in trial'],['Active grants',c.basic+c.premium,'heart',c.basic+' Basic · '+c.premium+' Premium'],['Pending reports',c.pending,'shield','Awaiting review']];
-  node('admMetrics').innerHTML=tiles.map(([label,number,icon,detail])=>'<div class="adm-metric"><div><span>'+label+'</span><span class="adm-metric-icon">'+adminIcon(icon)+'</span></div><strong>'+ (loaded?number:'—') +'</strong><small>'+ (loaded?esc(detail):'Loading') +'</small></div>').join('');
-  node('admPending').hidden=!c.pending;node('admPending').textContent=c.pending;const fp=metrics?.feedback_pending||0;node('admFeedbackPending').hidden=!fp;node('admFeedbackPending').textContent=fp;
+  const tiles=[['Space owners',c.owners,'plan','Recent buyer records','accounts'],['Free trials',c.trial,'history','In returned owner records','accounts'],['Active grants',c.basic+c.premium,'heart',c.basic+' Basic · '+c.premium+' Premium','accounts'],['Pending reports',c.pending,'shield','In returned reports','reports'],['Registered accounts',metrics?.registered_users??'—','users','Activated usernames','activity'],['Online now',metrics?.online_users??'—','activity','Last 45 seconds','activity']];
+  node('admMetrics').innerHTML=tiles.map(([label,number,icon,detail,key])=>'<div class="adm-metric"><div><span>'+label+'</span><span class="adm-metric-icon">'+adminIcon(icon)+'</span></div><strong>'+ (has(key)?number:'—') +'</strong><small>'+ (has(key)?esc(detail+(fresh(key)?'':' · stale')):readError[key]?'Unavailable':'Not loaded') +'</small></div>').join('');
+  node('admPending').hidden=!has('reports')||!c.pending;node('admPending').textContent=c.pending;const fp=metrics?.feedback_pending||0;node('admFeedbackPending').hidden=!fp;node('admFeedbackPending').textContent=fp;
  }
  function renderRows(){
   const result=adminFilter(rows,query,filter);const body=node('admRows');if(!body)return;
@@ -328,11 +385,12 @@ async function adminDashboard(){
   app.querySelector('.adm-head h1').textContent=({activity:'Live activity',accounts:'Accounts',reports:'Safety reports',feedback:'User feedback',audit:'Audit log',payments:'UPI payments',appearance:'Site appearance',privacy:'Privacy & security'})[tab];
   const content=node('admContent');
   if(tab==='appearance'){drawAppearance(content);return}
-  if(!loaded){content.innerHTML='<p class="adm-empty">'+(loading?'Loading…':'No data loaded. Press Refresh to retry.')+'</p>';setLocks();return}
+  const needed=tabKeys(),missing=needed.filter(k=>!has(k));
+  if(missing.length){content.innerHTML='<p class="adm-empty">'+esc(missing.some(k=>readError[k])?missing.map(k=>readError[k]).filter(Boolean).join(' · ')+' Press Refresh to retry.':loading?'Loading '+tab+'…':'Data not loaded. Press Refresh to retry.')+'</p>';setLocks();return}
   if(tab==='activity'){
    const m=metrics||{};const metricsList=[['Online now',m.online_users,'Active chat accounts in the last 45 seconds'],['Registered accounts',m.registered_users,'Activated usernames'],['Open spaces',m.open_spaces,'Not closed'],['Active calls',m.active_calls,'Both participants seen recently'],['Messages in 24 hours',m.messages_24h,'Counts only, no message contents'],['New trials in 24 hours',m.new_trials_24h,'Trial owners'],['Reviews',m.rating_count,'Submitted ratings'],['Average review',m.rating_average==null?'—':m.rating_average+' / 5','All submitted reviews']];
-   content.innerHTML='<div class="adm-card-head"><div><h2>Platform activity</h2><p id="admSample">Updates every 15 seconds while this page is visible.</p></div><span class="adm-live-dot" aria-label="Activity feed"></span></div><div class="adm-live-grid">'+metricsList.map(([label,value,detail])=>'<article class="adm-live-tile"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong><small>'+detail+'</small></article>').join('')+'</div>';
-   node('admSample').textContent=metrics?.sampled_at?'Last updated '+new Date(metrics.sampled_at).toLocaleTimeString()+' · refreshes every 15 seconds':'Waiting for activity data…';
+   content.innerHTML='<div class="adm-card-head"><div><h2>Platform activity</h2><p id="admSample">Updates every 30 seconds while this page is visible.</p></div><span class="adm-live-dot" aria-label="Activity feed"></span></div><div class="adm-live-grid">'+metricsList.map(([label,value,detail])=>'<article class="adm-live-tile"><span>'+label+'</span><strong>'+esc(value??'—')+'</strong><small>'+detail+'</small></article>').join('')+'</div>';
+   node('admSample').textContent=readError.activity?'Live refresh unavailable · last successful data shown':metrics?.sampled_at?'Last updated '+new Date(metrics.sampled_at).toLocaleTimeString()+' · refreshes every 30 seconds':'Waiting for activity data…';
   }else if(tab==='accounts'){
    const c=adminSummary(rows,reports);
    content.innerHTML='<div class="adm-card-head"><div><h2>Space owners</h2><p>'+c.paired+' connected partners · '+c.setup+' awaiting setup · '+c.removed+' removed</p></div><div class="actions"><span id="admResult" class="adm-result"></span><button id="admAddBuyer" type="button">Add buyer</button></div></div><div class="adm-toolbar"><input id="admSearch" type="search" aria-label="Search accounts" placeholder="Search username or email" value="'+esc(query)+'"><select id="admFilter" aria-label="Filter by access status">'+[['all','All statuses'],['trial','Free trial'],['basic','Basic grant'],['premium','Premium grant'],['suspended','Suspended'],['expired','Expired'],['setup','Awaiting setup'],['removed','Removed']].map(([k,v])=>'<option value="'+k+'"'+(filter===k?' selected':'')+'>'+v+'</option>').join('')+'</select></div><div class="adm-table-scroll"><table class="adm-table"><thead><tr><th>Account</th><th>Access</th><th>Trial</th><th>Complimentary grant</th><th>Action</th></tr></thead><tbody id="admRows"></tbody></table></div>';
@@ -350,17 +408,13 @@ async function adminDashboard(){
   }else if(tab==='payments'){
    const pending=payments.filter(p=>p.status==='pending').length;
    const total=payments.filter(p=>p.status==='approved').reduce((sum,p)=>sum+Number(p.amount),0);
-   content.innerHTML='<div class="adm-card-head"><div><h2>Manual UPI payments</h2><p>'+pending+' pending · ₹'+total+' verified across latest records</p><p>Check your bank receipt against the exact reference and amount. Never approve solely from a screenshot.</p></div></div><div class="adm-reports">'+(payments.length?payments.map(p=>'<article class="adm-report"><div class="adm-report-top"><strong>'+esc(p.username||p.owner_id)+' · '+esc(p.plan)+' · ₹'+esc(p.amount)+'</strong><span>'+esc(p.status)+'</span></div><p>Reference: <strong>'+esc(p.reference)+'</strong></p><small>'+esc(formatDate(p.submitted_at))+'</small>'+(p.reason?'<p>'+esc(p.reason)+'</p>':'')+(p.status==='pending'?'<div class="actions"><button data-payment-approve="'+esc(p.id)+'">Verify &amp; approve</button><button class="secondary" data-payment-reject="'+esc(p.id)+'">Reject</button></div>':'')+'</article>').join(''):'<p class="adm-empty">No submitted payments.</p>')+'</div>';
-   const applicationsArea=document.createElement('section');applicationsArea.className='adm-reports';
-   applicationsArea.innerHTML='<div class="adm-card-head"><div><h2>Purchase requests</h2><p>Approve only trusted buyers for the selected plan. Free trials and existing access are unaffected.</p></div></div>'+ (applications.length?applications.map(a=>'<article class="adm-report"><div class="adm-report-top"><strong>'+esc(a.email)+' · '+esc(a.username||'Buyer')+'</strong><span>'+esc(a.status)+'</span></div><small>'+esc(dateLabel(a.requested_at))+' · '+esc(PLANS[a.plan]?.name)+' · ₹'+esc(a.amount)+'</small>'+(a.status==='pending'?'<div class="actions"><button data-application-approve="'+esc(a.id)+'">Approve purchase</button><button class="secondary" data-application-reject="'+esc(a.id)+'">Reject request</button></div>':a.status==='approved'?'<button class="secondary" data-application-reject="'+esc(a.id)+'">Revoke purchase approval</button>':'')+'</article>').join(''):'<p class="adm-empty">No purchase requests.</p>');
-   content.prepend(applicationsArea);
-   applicationsArea.querySelectorAll('[data-application-approve],[data-application-reject]').forEach(b=>b.onclick=()=>{
-    const approve=!!b.dataset.applicationApprove,id=b.dataset.applicationApprove||b.dataset.applicationReject;
-    if(mutating||loading)return;
-    const reason=prompt(approve?'Why is this buyer trusted?':'Reason for declining or revoking the purchase request:');
-    if(!reason||reason.trim().length<3||reason.trim().length>250)return;
-    if(!confirm(approve?'Approve checkout for this buyer and selected plan? This will not extend chat access.':'Reject or revoke this purchase request? This will not affect the free trial or existing subscription.'))return;
-    void mutate('ju23_admin_review',{p_id:id,p_approve:approve,p_reason:reason.trim()},approve?'Purchase approved. Buyer can now pay for the selected plan.':'Purchase request declined.');
+   content.innerHTML='<div class="adm-card-head"><div><h2>Manual UPI payments</h2><p>'+pending+' pending · ₹'+total+' verified across latest records</p><p>Check your bank receipt against the exact reference and amount. Never approve solely from a screenshot.</p></div></div><div class="adm-reports">'+(payments.length?payments.map(p=>'<article class="adm-report"><div class="adm-report-top"><strong>'+esc(p.username||p.owner_id)+' · '+esc(p.plan)+' · ₹'+esc(p.amount)+'</strong><span>'+esc(p.status)+'</span></div><p>Reference: <strong>'+esc(p.reference)+'</strong></p><small>'+esc(formatDate(p.submitted_at))+'</small>'+(p.reason?'<p>'+esc(p.reason)+'</p>':'')+(p.status==='pending'?'<div class="actions"><button data-payment-approve="'+esc(p.id)+'">Verify &amp; approve</button><button class="secondary" data-payment-reject="'+esc(p.id)+'">Reject</button></div>':p.status==='rejected'?(p.refunded_at?'<p>Refund recorded: ₹'+esc(p.refund_amount)+' · '+esc(p.refund_reference)+'</p>':'<p>Reconcile the actual bank credit and refund the original payer if applicable.</p><button class="secondary" data-refund="'+esc(p.id)+'">Record completed refund</button>'):'')+'</article>').join(''):'<p class="adm-empty">No submitted payments.</p>')+'</div>';
+   content.querySelectorAll('[data-refund]').forEach(b=>b.onclick=()=>{
+    const p=payments.find(r=>r.id===b.dataset.refund);if(!p||mutating||loading)return;
+    if(!confirm('Only record a refund after successfully returning the verified bank credit to the original payer. This does NOT send money. Continue?'))return;
+    const reference=prompt('Actual completed refund UPI reference (12 digits):');if(!validReference(reference||''))return;
+    const amount=Number(prompt('Actual amount refunded (₹, whole rupees):'));if(!Number.isInteger(amount)||amount<=0)return;
+    void mutate('ju24_admin_record_refund',{p_id:p.id,p_reference:reference,p_amount:amount},'Completed refund recorded.');
    });
    content.querySelectorAll('[data-payment-approve],[data-payment-reject]').forEach(b=>b.onclick=()=>{
     const approve=!!b.dataset.paymentApprove,p=payments.find(r=>r.id===(b.dataset.paymentApprove||b.dataset.paymentReject));if(!p||mutating||loading)return;
@@ -368,8 +422,8 @@ async function adminDashboard(){
     if(approve&&(bank===null||Number(bank)!==Number(p.amount)))return alert('Bank amount must match. Do not approve.');
     const reason=prompt(approve?'Record bank verification reason (no sensitive banking details):':'Reason for rejection (visible to buyer):');
     if(!reason||reason.trim().length<3||reason.trim().length>250)return;
-    if(!confirm(approve?'Confirm bank receipt and add 30 days for both accounts?':'Reject request? This does not issue a refund.'))return;
-    void mutate('ju18_admin_payment_review',{p_id:p.id,p_approve:approve,p_bank_amount:approve?Number(bank):null,p_reason:reason.trim()},approve?'Payment approved.':'Payment rejected.');
+    if(!confirm(approve?'Confirm bank receipt and add 30 days for both accounts?':'Reject payment? This does not send a refund. Reconcile any actual credit and return it to the verified original payer.'))return;
+    void mutate('ju18_admin_payment_review',{p_id:p.id,p_approve:approve,p_bank_amount:approve?Number(bank):null,p_reason:reason.trim()},approve?'Payment approved.':'Payment rejected. Reconcile any actual bank credit and record the refund after it is sent.');
    });setLocks();
   }else if(tab==='audit'){
    content.innerHTML='<div class="adm-card-head"><div><h2>Operator activity</h2><p>Latest '+audit.length+' grant and access changes</p></div></div><div class="adm-reports">'+(audit.length?audit.map(r=>{let info;try{info=JSON.parse(r.changes)}catch{info={action:r.changes}}return '<article class="adm-report"><div class="adm-report-top"><strong>'+esc(r.username||'Space owner')+'</strong><small>'+esc(dateLabel(r.created_at))+'</small></div><p>'+esc(String(info?.action||'Account change').replaceAll('_',' '))+(info?.days?' · '+esc(info.days)+' days':'')+'</p>'+(info?.reason?'<p class="adm-caption">'+esc(info.reason)+'</p>':'')+'<details><summary>Audit details</summary><dl><dt>Operator ID</dt><dd>'+esc(r.actor||'Unavailable')+'</dd><dt>Owner ID</dt><dd>'+esc(r.owner_id)+'</dd></dl></details></article>'}).join(''):'<p class="adm-empty">No access changes recorded.</p>')+'</div>';
@@ -404,19 +458,36 @@ async function adminDashboard(){
   catch(e){if(active())setStatus(e.message||'Could not load theme.','error')}
   finally{appearanceLoading=false;if(active()&&tab==='appearance')draw()}
  }
+ function receiveRead(key,result){
+  if(result.ok){
+   if(key==='accounts')rows=result.value;
+   else if(key==='activity')metrics=result.value;
+   else if(key==='reports')reports=result.value;
+   else if(key==='audit')audit=result.value;
+   else if(key==='feedback')feedback=result.value;
+   else if(key==='payments')payments=result.value;
+   
+   readState[key]='ready';delete readError[key];
+  }else{readState[key]=has(key)?'stale':'error';readError[key]=result.error}
+ }
  async function load(message=''){
-  if(!active()||loading)return;loading=true;setLocks();setStatus('Refreshing account data…');if(!loaded)draw();
+  if(!active()||loading||metricsLoading)return;loading=true;setLocks();setStatus('Refreshing dashboard…');draw();
   try{
-   const result=await Promise.all([rpc('ju10_admin_list'),rpc('ju10_admin_reports'),rpc('ju12_admin_audit'),rpc('ju13_admin_feedback'),rpc('ju13_admin_metrics'),rpc('ju18_admin_payments'),rpc('ju23_admin_purchases')]);if(!active())return;
-   if(!result.slice(0,4).every(Array.isArray)||!result[4]||typeof result[4]!=='object')throw Error('Unexpected admin data.');rows=result[0];reports=result[1];audit=result[2];feedback=result[3];metrics=result[4];if(!Array.isArray(result[5]))throw Error('Unexpected payment data.');payments=result[5];if(!Array.isArray(result[6]))throw Error('Unexpected application data.');applications=result[6];loaded=true;draw();setStatus(message,message?'success':'info');
-  }catch(e){if(active()){draw();setStatus((message?message+' ':'')+'Refresh failed: '+(e?.message||'Try again.'),'error')}}
-  finally{loading=false;setLocks()}
+   const keys=[...new Set([...tabKeys(),...Object.keys(ADMIN_READS)])];
+   await loadAdminReads(rpc,{keys,active,onResult:(key,result)=>{
+    receiveRead(key,result);drawMetrics();
+    if(tabKeys().includes(key))draw();
+   }});
+   if(!active())return;
+   const failed=keys.filter(k=>readError[k]);
+   setStatus(failed.length?(message?message+' ':'')+'Unavailable: '+failed.map(k=>k+' ('+readError[k]+')').join('; ')+'. Other data is available; refresh to retry.':message||'Updated '+new Date().toLocaleTimeString(),failed.length?'error':'success');
+  }finally{loading=false;if(active()){draw();setLocks()}}
  }
  async function mutate(name,args,message){
-  if(!active()||mutating||loading)return;mutating=true;setLocks();
+  if(!active()||mutating||loading||metricsLoading||tabKeys().some(k=>!fresh(k)))return;mutating=true;setLocks();
   if(dialog?.open)dialog.querySelectorAll('button').forEach(b=>b.disabled=true);
-  try{await rpc(name,args);if(!active())return;dialog?.close();loaded=false;await load(message)}
-  catch(e){if(active()){dialog?.close();setStatus('Action could not be confirmed: '+(e?.message||'Try again.')+' Refresh before repeating.','error');loaded=false;draw()}}
+  try{await rpc(name,args);if(!active())return;dialog?.close();await load(message)}
+  catch(e){if(active()){dialog?.close();setStatus('Action could not be confirmed: '+(e?.message||'Try again.')+' Refresh before repeating.','error');for(const key of Object.keys(readState))if(has(key))readState[key]='stale';draw()}}
   finally{mutating=false;setLocks()}
  }
  function accountDialog(heading,fields,onSubmit){
@@ -427,7 +498,7 @@ async function adminDashboard(){
   d.querySelector('form').onsubmit=async e=>{
    e.preventDefault();if(mutating||loading)return;mutating=true;setLocks();
    const button=e.target.querySelector('button[type=submit]');button.disabled=true;node('accountError').textContent='';
-   try{await onSubmit();if(!active())return;d.close();loaded=false;await load('Account updated and audited.')}
+   try{await onSubmit();if(!active())return;d.close();await load('Account updated and audited.')}
    catch(err){if(active()&&d.open)node('accountError').textContent=err.message||'Account operation failed. Refresh before trying again.'}
    finally{mutating=false;button.disabled=false;setLocks()}
   };
@@ -460,13 +531,12 @@ async function adminDashboard(){
 
  }
  async function refreshMetrics(){
-  if(!active()||!loaded||loading||mutating||metricsLoading||document.hidden)return;metricsLoading=true;
-  try{const data=await rpc('ju13_admin_metrics');if(active()){metrics=data;if(tab==='activity')draw();else drawMetrics()}}
-  catch{if(active()&&tab==='activity'&&node('admSample'))node('admSample').textContent='Live update unavailable. Last successful data shown.'}
-  finally{metricsLoading=false}
+  if(!active()||loading||mutating||metricsLoading||document.hidden||tab!=='activity')return;metricsLoading=true;setLocks();
+  try{await loadAdminReads(rpc,{keys:['activity'],active,onResult:receiveRead});if(active()&&tab==='activity')draw()}
+  finally{metricsLoading=false;setLocks()}
  }
  node('admActivity').onclick=()=>{tab='activity';draw();void refreshMetrics()};node('admFeedback').onclick=()=>{tab='feedback';draw()};node('admAccounts').onclick=()=>{tab='accounts';draw()};node('admReports').onclick=()=>{tab='reports';draw()};node('admAudit').onclick=()=>{tab='audit';draw()};node('admPayments').onclick=()=>{tab='payments';draw()};node('admPrivacy').onclick=()=>{tab='privacy';draw()};node('admAppearance').onclick=()=>void openAppearance();node('admLogout').onclick=()=>{if(!mutating)logout()};node('admRefresh').onclick=()=>tab==='appearance'?openAppearance():load();
- await load();if(active())poll=setInterval(refreshMetrics,15000);
+ await load();if(active())poll=setInterval(refreshMetrics,30000);
 }
 async function together(){
  const space=state.space,version=screenVersion;
@@ -530,13 +600,14 @@ async function closeSpace(block,reason=null,dialog=null){if(!confirm('Close this
 async function init(){
  void refreshAppearance().catch(()=>{});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!adminRoute())void refreshAppearance().catch(()=>{})});
- if(adminRoute())adminLogin();else if(buyerRoute())buyerSignup();else landing();
+ show('<div class="center-wrap"><section class="panel session-loading"><img src="just-us-logo.webp" alt="Just Us" width="96"><p role="status">Opening Just Us…</p></section></div>');
  const result=buyerRoute()?new URLSearchParams(location.search).get('google'):null;
  if(result)history.replaceState(null,'','/buyer');
  try{
   const session=await localRequest('/api/session');user=session.user;
   if(user){if(result==='ok'){const st=await rpc('ju10_status');if(st.username&&st.owner){ownerPasswordRecovery();return}}await dashboard();return;}
- }catch(e){if(adminRoute()||buyerRoute())status(e.message||'Could not connect. Try again.')}
+ }catch(e){signedOutScreen();status(e.message||'Could not connect. Try again.');return}
+ signedOutScreen();
  if(result){const messages={ok:'Sign-in session unavailable. Try Google again.',retry:'Google sign-in could not finish. Please try again.',disabled:'Google sign-in is not enabled.',busy:'Sign-in is temporarily rate limited. Wait a few minutes.',paused:'New registration is temporarily unavailable. Existing buyers can sign in.',denied:'Account setup is temporarily unavailable. Existing buyers can still sign in. Please contact support if you believe this is an error.',email:'Google could not confirm ownership of this mailbox. Use a verified Gmail or Workspace account, or contact support.'};status(messages[result]||messages.retry)}
 }
 if(app)init();

@@ -40,7 +40,8 @@ test('welcome CTAs remain functional and light theme is the default', async()=>{
  assert.match(html,/data-theme="light"/);
  assert.match(html,/theme-color" content="#FFFFFF"/);
  assert.match(app,/\$\('navLogin'\)\.onclick=\$\('heroLogin'\)\.onclick=chatLogin/);
- assert.match(app,/\$\('goPlans'\)\.onclick=\$\('getStarted'\)\.onclick/);
+ assert.match(app,/\$\('getStarted'\)\.onclick=\(\)=>location.assign\('\/buyer'\)/);
+ assert.match(app,/\$\('goPlans'\)\.onclick/);
  assert.match(app,/\$\('partnerStart'\)\.onclick=chatLogin/);
  assert.match(chat,/let dark=false/);
  assert.match(css,/--brand-gradient:#ffe54c/);

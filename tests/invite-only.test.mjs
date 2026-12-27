@@ -56,13 +56,12 @@ test('public configuration never discloses payee even while ready for payments',
   assert.ok(!JSON.stringify(config.publicConfig).includes('merchant@upi'));
  }
 });
-test('client starts a free trial without approval, requests purchase approval and uses a plan-specific authenticated checkout',()=>{
+test('21.0 client offers direct checkout and no purchase approval',()=>{
  const app=read('public/app.js');
  assert.match(app,/Start free trial/);
- assert.match(app,/Request purchase approval/);
- assert.match(app,/Purchase approval pending/);
- assert.match(app,/Approve purchase/);
- assert.match(app,/rpc\('ju23_checkout_allowed',\{p_plan:plan\}\)/);
+ assert.doesNotMatch(app,/Request purchase approval|Purchase approval pending|Approve purchase|ju23_checkout_allowed|ju23_request_purchase/);
+ assert.match(app,/rpc\('ju24_checkout_allowed',\{p_plan:plan\}\)/);
  assert.match(app,/paymentLink\(checkout.upiId,chosen\)/);
+ assert.match(app,/Record completed refund/);
  assert.doesNotMatch(app,/cfg\.upiId|Invitation requested|ju22_prepare_checkout/);
 });

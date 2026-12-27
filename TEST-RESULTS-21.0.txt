@@ -1,0 +1,12 @@
+Just Us 21.0.0 — 140 automated Node tests passed, 0 failed.
+Regression tests include bounded admin reads with the actual server limiter,
+partial failure and canceled admin load, direct payment migration safeguards,
+MFA on refund record, price checks, preserved historical SQL, onboarding order,
+and all prior authentication, chat, privacy and deployment regression checks.
+
+Production database inspection was read-only: migrations 30 and 34 present,
+2-day trial default present, old 50-owner limit absent.
+SQL 36/37 not applied to production; requires staging/live verification.
+Headless browser smoke test could not launch because the Chromium binary
+is missing in the environment. No live Google, payments or refunds performed.
+No production data changes or deployment performed.

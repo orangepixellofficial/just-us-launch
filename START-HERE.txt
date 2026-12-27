@@ -1,83 +1,85 @@
-JUST US 20.2.2 — PUBLIC FREE TRIAL / PURCHASE APPROVAL
-======================================================
-Supersedes the 20.2.0 invite-before-registration proposal.
-Upgrade from 20.1.1, or overwrite files if the 20.2.0 patch was copied.
-Do NOT use migrations 32/33 from the earlier unshipped proposal.
-Apply ONLY 34 and verify 35 after the existing 30/31 standard-chat schema.
-Not a reset: preserve all accounts, grants, history, payments and secrets.
-Includes accurate privacy reassurance: ordinary users cannot browse other
-spaces, and individual credentials restrict access. No absolute security
-guarantee; standard chat remains server-readable by authorized operators.
+JUST US 21.0.0 — SIMPLICITY + DIRECT PAYMENTS
+===========================================
+Incremental update from deployed 20.2.2. This source patch contains changed
+files only. Merge into your existing just-us-launch repository; do not delete
+other files or replace .env. All production data remains in Supabase.
 
-CUSTOMER FLOW
-1. Eligible adult buyer verifies Google identity, accepts terms and creates
-   permanent login. No admin invitation needed.
-2. The existing one-time 2-day Premium trial begins after account setup.
-   Partner account and normal chat are available with independent consent.
-   The old lifetime total cap of 50 trial owners is removed. Existing per-
-   identity trial checks, safety controls and registration limits remain.
-3. Select Basic ₹49/30 days or Premium ₹99/30 days in View plan > Manage
-   subscription. Request purchase approval. Trial or existing paid access
-   continues normally while waiting; no UPI details are shown.
-4. In /admin > Payments > Purchase requests, select Approve purchase for
-   recognized trusted buyers or Reject request. The approval is tied to the
-   exact requested plan, never activates paid access, and can be revoked
-   before a submitted receipt. An approved invitation is used once.
-5. Buyer checks status, pays via UPI, enters actual 12-digit reference.
-   The database rejects receipts without approval for the exact plan.
-6. Admin verifies the actual bank credit, amount and reference, then approves
-   the receipt. The existing payment workflow adds 30 days after the later of
-   existing expiry and approval. Pending or rejected purchase requests do not
-   pause the free trial or an existing valid subscription.
-7. Each renewal also requires purchase approval. A declined or revoked
-   purchase request can be submitted again after a one-day cooldown; the
-   operator can choose whether to accept. One open request per buyer.
-8. Any unauthorized/unmatched money received outside the site is reconciled
-   and manually refunded to the verified original source through the provider.
-   The service cannot prevent unsolicited transfers if someone already knows
-   the UPI ID, or issue automatic refunds. Never approve from a reference or
-   screenshot alone; do not refund to an unverified alternate account.
-9. Admin complimentary grants remain available as a deliberate override.
+WHAT CHANGED
+- Admin dashboard: old code fired seven reads concurrently against the
+  server's five-in-flight per-user limit, and one failure discarded the
+  entire result. Bounded two-worker reads now expose independent success
+  and errors, preserve stale values visibly, disable stale mutations, and
+  refresh activity at 30 seconds only while visible. Limits/MFA unchanged.
+- Get started opens buyer registration immediately. Google remains primary.
+  New buyer fills both permanent accounts in a single form; buyer consent,
+  password, username, trial, then partner creation use existing RPCs.
+  Independent partner consent remains mandatory. No partner invitation link,
+  activation code or temporary password. Existing logins still work.
+  A failed later stage can be resumed by rechecking status. No browser
+  credential storage. Password policy and session lifetime remain unchanged.
+- Paid checkout: no purchase requests/invitations. Eligible buyers select
+  Basic INR 49 or Premium INR 99 for 30 days, pay UPI, submit their 12-digit
+  reference. Only actual bank verification + approved receipt adds access.
+  One pending receipt per owner, unique reference, existing price and plan
+  checks preserved. Existing subscriptions and trial days continue.
+- Rejected payments do not activate/extend access. Verify whether money
+  actually arrived. If refundable, manually send back ONLY to the verified
+  original payer using the authorized payment provider, then record the
+  completed refund reference and actual amount in Admin > Payments.
+  A rejection is NOT a bank refund. No auto-transfer capability.
+- Existing private/standard chat behavior and legacy encrypted records
+  unchanged. This is not a chat encryption redesign or an E2E guarantee.
 
-SAFE DEPLOYMENT
-A. Keep production JUSTUS_ALLOW_SIGNUP=false until new code and migration
-   are live. Temporarily pause collection with JUSTUS_UPI_ENABLED=false on
-   Render before migration so the old checkout cannot advertise payment
-   while receipt submission rules are changing. Existing chat stays available.
-   Confirm the old public config states paymentsEnabled=false.
-B. Extract this patch into C:\Users\Admin\Downloads\just-us-launch,
-   merge folders and replace changed files. Do not delete your .env, secret
-   settings, or unrelated files. This is a patch, not a complete standalone app.
-   In PowerShell:
+DEPLOY SAFELY — DO NOT APPLY UNTIL READY
+1. Back up the live Supabase database and preserve the Render environment.
+   Ensure stable existing JUSTUS_PASSWORD_PEPPER, Google OAuth configuration,
+   and service secrets remain unchanged. Verify the release branch in Render.
+2. Pause public signup and payment collection on Render (JUSTUS_ALLOW_SIGNUP
+   and JUSTUS_UPI_ENABLED false); verify the old public config says payments
+   disabled. Do not accept or advertise new payment during migration.
+   Existing chat can continue. Keep legal/release settings intact.
+3. Extract and merge this patch into the existing repo. Run:
       npm pkg get version
       npm test
-   Expect 20.2.2 and 135 passing tests.
-C. Recommend a recent database backup. In Supabase SQL Editor, run the entire
-   database/34-purchase-invitations.sql, then separately run
-   database/35-verify-purchase-invitations.sql.
-   Expected: purchase_ready=true; payments_enabled=true (existing database
-   switch, independent of the temporarily disabled Render collection flag);
-   four anon/auth schema or function permission checks=false.
-   Do NOT run 32 or 33.
-D. Review git status and add only the safe changed files:
-      git add START-HERE.txt TEST-RESULTS-20.2.2.txt package.json package-lock.json database/34-purchase-invitations.sql database/35-verify-purchase-invitations.sql public/app.js public/privacy.html public/terms.html public/refunds.html public/security.html server/deployment.mjs server/local.mjs server/session.mjs tests/device-crypto.test.mjs tests/google-verification.test.mjs tests/hosted-launch.test.mjs tests/invite-only.test.mjs tests/session-bridge.test.mjs tests/public-beta-disclaimer.test.mjs
-      git diff --cached --stat
-      git commit -m "Just Us 20.2.2 public trial and purchase approval"
-      git push origin release-20
-   If previous unshipped 32/33 files are in your working copy, don't stage or
-   apply them. Keep source, .env and secrets separate.
-E. Confirm new Render deployment is live. Test existing login, admin Payments
-   > Purchase requests, and ensure /config.js has upiId empty. Then set
-   JUSTUS_ALLOW_SIGNUP=true and JUSTUS_UPI_ENABLED=true with existing legal
-   configuration and release approval unchanged; deploy.
-F. Test a fresh verified adult buyer using Google: no invitation, free trial,
-   two separate accounts, chat. Choose a plan and request purchase approval.
-   Confirm no UPI until operator approves the selected plan. Reject a second
-   request and verify trial is unaffected. If testing actual real payment,
-   use an authorized buyer and actual receipt, then approve only after checking
-   the bank amount and reference. Check existing paid access continues.
-   No real payment or complete browser workflow was tested in this build;
-   keep collection paused if there is any unexpected behavior.
+   Expect 21.0.0 and 140 passing tests.
+   Inspect git diff and stage only these changed files from the ZIP, including
+   database/36-direct-payments.sql and 37-verify-direct-payments.sql.
+   Never commit .env or credentials.
+4. In Supabase SQL editor, apply ONLY database/36-direct-payments.sql after
+   confirming migration 34 is installed. Run database/37-verify-direct-payments.sql
+   separately. direct_payment_ready must be true, all legacy/anon permission
+   columns false. payments_enabled reflects the existing DB switch; it may
+   be false while collection is paused. Do not run migrations 32 or 33.
+   Migration 36 is transactional, preserves historical invitations/receipts
+   and makes legacy invitation RPCs inaccessible. The old boot check remains
+   compatible while payment collection is paused. The new service refuses
+   hosted startup if direct payment schema verification fails.
+5. Commit and push to the release branch connected to the live Render service
+   (previously release-20; CHECK before pushing). Confirm 21.0.0 startup.
+   Validate admin /admin with existing MFA, all sections, manual refresh,
+   partial failure display. Test existing buyer/partner sign-ins; verify
+   old messages, plan expiry and notifications remain as before.
+6. After testing, enable signup with the existing release/legal config.
+   Test a fresh consenting adult buyer, permanent pair, trial and independent
+   sign-ins. Verify an interrupted signup resumes. Google may require its own
+   account/security prompt.
+7. Re-enable payments only after verifying checkout and actual UPI payee
+   settings, and DB payments_enabled is true. Test receipt workflow using
+   an authorized test buyer; do not approve without checking matching bank
+   receipt and amount. Reject only with documented reason; if real money
+   was received, refund original verified payer and record actual refund.
+   Never use production money for fake tests. If anything fails, keep
+   signup/payment collection paused and resolve it first.
 
-This update is not yet deployed. SQL migration 34 was tested within a transaction
-and rolled back; existing database and payments readiness remain unchanged.
+KNOWN LIMITATIONS
+- 140 Node tests passed (mocked backend and source regression coverage).
+- Live read-only checks verified 34/30 exist and the two-day trial default
+  is present with no old 50-owner cap.
+- Browser smoke test is provided but could not run in this environment:
+  Chromium's executable is missing. Actual Google sign-in, trial activation,
+  payment and refund have not been tested end to end.
+- SQL 36 is prepared but NOT run against production; its live verification
+  is required before deployment. No live service or database writes occurred.
+- Session lifetimes and in-memory server session design are unchanged; a
+  service restart can still require sign in.
+- Messaging/notification feature work is outside this specific patch.

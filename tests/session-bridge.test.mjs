@@ -11,7 +11,7 @@ function setup({expired=false,failOnce=false,unauthOnce=false,rateLimit=false,cl
   const a=opts.headers.Authorization?.slice(7);
   if(url.endsWith('/auth/v1/user'))return Response.json({id:JSON.parse(Buffer.from(a.split('.')[1],'base64url')).sub},{headers:dates});
   if(url.includes('grant_type=refresh_token')){refreshes++;if(refreshNetwork&&refreshes===1)throw Object.assign(Error('test network'),{cause:{code:'ECONNRESET'}});if(rateLimit&&refreshes===1)return Response.json({code:'over_request_rate_limit'},{status:429,headers:{...dates,'retry-after':'120'}});const id=JSON.parse(opts.body).refresh_token.slice(2);return Response.json({access_token:token(id,7200),refresh_token:'r-'+id,user:{id}},{headers:dates})}
-  if(url.endsWith('/ju23_checkout_allowed'))return Response.json(checkoutAllowed);
+  if(url.endsWith('/ju24_checkout_allowed'))return Response.json(checkoutAllowed);
   if(url.includes('/rest/v1/rpc/')){ops++;if(unauthOnce&&ops===1)return Response.json({code:'PGRST301',message:'JWT expired'},{status:401});if(failOnce&&ops===1)return Response.json({code:'42501',message:'permission denied for function ju11_sync'},{status:403});return Response.json({access:true})}
   return Response.json({});
  }});
@@ -79,7 +79,7 @@ test('standard-chat bridge forwards authenticated writes and reads, including la
 test('payee is returned only to a signed-in checkout-eligible owner with collection enabled',async()=>{
  const paymentEnv={JUSTUS_UPI_ENABLED:'true',JUSTUS_RELEASE_APPROVED:'true',JUSTUS_UPI_ID:'merchant@upi',JUSTUS_BUSINESS_NAME:'Example',JUSTUS_BUSINESS_ADDRESS:'Example address',JUSTUS_GRIEVANCE_NAME:'Example',JUSTUS_GRIEVANCE_EMAIL:'help@example.com',JUSTUS_SUPPORT_EMAIL:'help@example.com'};
  const x=setup({checkoutAllowed:true,envOverride:paymentEnv});
- const call=(x,c)=>x.req('/api/rpc',{name:'ju23_checkout_allowed',args:{p_plan:'basic'},userId:'buyer'},c);
+ const call=(x,c)=>x.req('/api/rpc',{name:'ju24_checkout_allowed',args:{p_plan:'basic'},userId:'buyer'},c);
  assert.equal((await call(x)).status,401);
  const a=await x.sign('buyer');
  const r=await call(x,a);assert.equal(r.status,200);assert.deepEqual(await r.json(),{data:{upiId:'merchant@upi'}});
@@ -88,9 +88,9 @@ test('payee is returned only to a signed-in checkout-eligible owner with collect
   assert.equal(denied.status,403);assert.ok(!(await denied.text()).includes('merchant@upi'));
  }
 });
-test('application approval and admin list require an MFA session',async()=>{
+test('refund recording and admin list require an MFA session',async()=>{
  const x=setup(),a=await x.sign('buyer');
- for(const [name,args] of [['ju23_admin_purchases',{}],['ju23_admin_review',{p_id:'someone',p_approve:true,p_reason:'trusted'}]]){
+ for(const [name,args] of [['ju18_admin_payments',{}],['ju24_admin_record_refund',{p_id:'someone',p_reference:'123456789012',p_amount:49}]]){
   const r=await x.req('/api/rpc',{name,args,userId:'buyer'},a);
   assert.equal(r.status,403);assert.equal((await r.json()).code,'MFA_REQUIRED');
  }

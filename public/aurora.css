@@ -467,3 +467,11 @@ dialog::backdrop,.adm-dialog::backdrop,.ju-feedback-dialog::backdrop{background:
 .landing-privacy .link,.consent-policy .link{font:inherit;font-weight:650;padding:0;min-height:0;text-decoration:underline;text-underline-offset:3px}
 #terms h3{font-size:1rem;margin:18px 0 6px}
 #terms p{font-size:.9rem;line-height:1.6}
+
+/* 21.0: simple, mobile-first account setup and explicit progress. */
+.setup-section {display:grid; gap:.55rem; padding:1rem; border:1px solid var(--line,#ddd); border-radius:16px; margin:.85rem 0;}
+.setup-section h2 {font-size:1.05rem;margin:0 0 .2rem;}
+.setup-section .hint {margin:0;}
+.password-toggle {justify-self:end; min-height:32px; margin:-.25rem 0 .1rem; padding:.15rem .4rem; width:auto; font-size:.8rem;}
+.session-loading {text-align:center; padding:2rem;}
+.session-loading img {display:block; margin:0 auto .9rem; object-fit:contain;}

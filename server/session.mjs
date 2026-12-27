@@ -6,10 +6,10 @@ import {newPasswordOk} from '../public/password-policy.js';
 import {authPassword,verifyPassword,ADMIN_MIN,CHAT_MIN} from './credentials.mjs';
 import {makeAccountManager} from './accounts.mjs';
 import {memoryAppearance,validAppearance} from './appearance.mjs';
-const RPCS=new Set('ju23_purchase_status ju23_admin_purchases ju23_admin_review ju23_request_purchase ju23_checkout_allowed ju21_legal_status ju21_accept ju21_room_ready ju21_send ju21_edit ju21_send_media ju21_sync ju20_payment_status ju20_legal_status ju20_accept ju20_device_register ju20_device_list ju20_device_share ju18_room_crypto_status ju18_room_crypto_init ju18_legal_status ju18_accept ju18_payment_list ju19_submit_payment ju18_admin_payments ju18_admin_payment_review ju13_submit_feedback ju13_admin_feedback ju13_admin_review_feedback ju13_admin_metrics ju12_admin_change ju12_admin_audit ju10_admin_list ju10_admin_mark_report ju10_admin_reports ju16_admin_set_removed ju10_choose_username ju10_owner_consent ju10_start_trial ju10_status ju10_together_get ju10_together_save ju9_close ju9_edit ju9_send ju11_call_action ju11_call_signal ju11_call_signals ju11_call_start ju11_get_media ju11_habit_add ju11_habit_delete ju11_habit_toggle ju11_habits_get ju11_react ju11_send_media ju11_sync'.split(' '));
-const READ_RETRY=new Set(['ju23_purchase_status','ju23_admin_purchases','ju23_checkout_allowed','ju21_legal_status','ju21_room_ready','ju21_sync','ju20_payment_status','ju20_legal_status','ju20_device_list','ju18_room_crypto_status','ju18_legal_status','ju18_payment_list','ju18_admin_payments','ju13_admin_feedback','ju13_admin_metrics','ju12_admin_audit','ju10_status','ju10_admin_list','ju10_admin_reports','ju10_together_get','ju11_sync','ju11_get_media','ju11_habits_get','ju11_call_signals']);
+const RPCS=new Set('ju24_checkout_allowed ju24_admin_record_refund ju21_legal_status ju21_accept ju21_room_ready ju21_send ju21_edit ju21_send_media ju21_sync ju20_payment_status ju20_legal_status ju20_accept ju20_device_register ju20_device_list ju20_device_share ju18_room_crypto_status ju18_room_crypto_init ju18_legal_status ju18_accept ju18_payment_list ju19_submit_payment ju18_admin_payments ju18_admin_payment_review ju13_submit_feedback ju13_admin_feedback ju13_admin_review_feedback ju13_admin_metrics ju12_admin_change ju12_admin_audit ju10_admin_list ju10_admin_mark_report ju10_admin_reports ju16_admin_set_removed ju10_choose_username ju10_owner_consent ju10_start_trial ju10_status ju10_together_get ju10_together_save ju9_close ju9_edit ju9_send ju11_call_action ju11_call_signal ju11_call_signals ju11_call_start ju11_get_media ju11_habit_add ju11_habit_delete ju11_habit_toggle ju11_habits_get ju11_react ju11_send_media ju11_sync'.split(' '));
+const READ_RETRY=new Set(['ju24_checkout_allowed','ju21_legal_status','ju21_room_ready','ju21_sync','ju20_payment_status','ju20_legal_status','ju20_device_list','ju18_room_crypto_status','ju18_legal_status','ju18_payment_list','ju18_admin_payments','ju13_admin_feedback','ju13_admin_metrics','ju12_admin_audit','ju10_status','ju10_admin_list','ju10_admin_reports','ju10_together_get','ju11_sync','ju11_get_media','ju11_habits_get','ju11_call_signals']);
 const TTL=8*3600*1000,MAX=150,PER_USER=3;
-const adminOperation=n=>/^ju(?:10|12|13|16|18|23)_admin_/.test(n);
+const adminOperation=n=>/^ju(?:10|12|13|16|18|24)_admin_/.test(n);
 const res=(data,status=200,headers={})=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers}});
 const fail=(message,status=400,code='')=>res({error:message,code},status);
 const ended=()=>fail('Your session ended. Please sign in again.',401,'SESSION_ENDED');
@@ -355,7 +355,7 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
     return res({ok:true});
    }
    if(path!='/api/rpc'||!RPCS.has(data.name)||!data.args||typeof data.args!=='object'||Array.isArray(data.args))return fail('Unknown operation',404);
-   if(['ju19_submit_payment','ju23_request_purchase','ju23_checkout_allowed'].includes(data.name)&&(env.JUSTUS_RELEASE_APPROVED!=='true'||env.JUSTUS_UPI_ENABLED!=='true'||!env.JUSTUS_UPI_ID||!env.JUSTUS_GRIEVANCE_NAME||!(env.JUSTUS_GRIEVANCE_EMAIL||env.JUSTUS_SUPPORT_EMAIL)||!env.JUSTUS_BUSINESS_NAME||!env.JUSTUS_BUSINESS_ADDRESS||!env.JUSTUS_SUPPORT_EMAIL))return fail('Payments are not enabled.',403);
+   if(['ju19_submit_payment','ju24_checkout_allowed'].includes(data.name)&&(env.JUSTUS_RELEASE_APPROVED!=='true'||env.JUSTUS_UPI_ENABLED!=='true'||!env.JUSTUS_UPI_ID||!env.JUSTUS_GRIEVANCE_NAME||!(env.JUSTUS_GRIEVANCE_EMAIL||env.JUSTUS_SUPPORT_EMAIL)||!env.JUSTUS_BUSINESS_NAME||!env.JUSTUS_BUSINESS_ADDRESS||!env.JUSTUS_SUPPORT_EMAIL))return fail('Payments are not enabled.',403);
    if(!['ju11_send_media','ju21_send_media'].includes(data.name)&&Buffer.byteLength(JSON.stringify(data.args))>65536)return fail('Operation input too large.',413);
    if(adminOperation(data.name)&&jwtClaims(s.access).aal!=='aal2')return fail('Authenticator verification required.',403,'MFA_REQUIRED');
    release=allowOperation(s.user.id,data.name,['ju11_sync','ju21_sync'].includes(data.name)?90:data.name==='ju11_call_signals'?120:data.name==='ju11_get_media'?20:60);
@@ -368,7 +368,7 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
     if(await refresh(c,id,s,true,token)&&sessions.get(id)===s)result=await send();
     else if(!sessions.has(id))return ended();
    }
-   if(result.r.ok&&data.name==='ju23_checkout_allowed'){
+   if(result.r.ok&&data.name==='ju24_checkout_allowed'){
     if(result.value!==true||env.JUSTUS_UPI_ENABLED!=='true'||env.JUSTUS_RELEASE_APPROVED!=='true'||!/^[a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+$/.test(env.JUSTUS_UPI_ID||''))return fail('Checkout is not available for this account.',403,'ACCESS_DENIED');
     return res({data:{upiId:env.JUSTUS_UPI_ID}});
    }
@@ -380,6 +380,11 @@ export function makeSessionBridge({login,env=process.env,fetcher=fetch,clock=()=
     if(result.value?.message==='Encrypted message required')return fail('The server requires encrypted messages. Reload the latest Just Us client.',409,'ENCRYPTION_REQUIRED');
     if(result.value?.message==='Room encryption setup required')return fail('Secure this device before sending. Open chat again or approve the device from a trusted browser.',409,'ROOM_KEY_REQUIRED');
    }
+   if(data.name==='ju10_start_trial'&&result.value?.code==='P0001'){
+    const known={'Complete owner account setup':'Complete your name, consent and login before starting the trial.','You are already a partner':'This account is already connected as a partner.','Trial already used; contact support for access':'Your free trial has already been used. View plans or contact support.','Closed paired spaces require operator review':'This paired space was closed. Contact support to review access.'};
+    if(Object.hasOwn(known,result.value.message))return fail(known[result.value.message],409,'TRIAL_SETUP_REQUIRED');
+   }
+   if(data.name==='ju10_choose_username'&&result.value?.message==='Choose another username')return fail('That username is taken. Choose another.',409,'USERNAME_TAKEN');
    const message=result.value?.code==='PT429'?'Please slow down and try again.':result.value?.code==='42501'?'Access denied.':'Operation could not be completed. Check your input or access and try again.';
    return fail(message,result.value?.code==='PT429'?429:result.r.status,result.value?.code==='42501'?'ACCESS_DENIED':result.value?.code==='PT429'?'OP_RATE_LIMITED':'OPERATION_REJECTED');
   }catch(e){
