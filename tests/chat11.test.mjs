@@ -50,3 +50,16 @@ test('single notes toggle preserves chat and call state without marking unseen m
  assert.match(ui,/node.inert=true/);
  assert.doesNotMatch(ui,/addNav\('book','Study notes'/);
 });
+
+test('chat feed has no standard privacy banner but privacy and safety disclosure remains accessible',()=>{
+ const ui=readFileSync(new URL('../public/chat11.js',import.meta.url),'utf8');
+ const app=readFileSync(new URL('../public/app.js',import.meta.url),'utf8');
+ assert.doesNotMatch(ui,/standard-notice|Private chat · New messages and media/);
+ assert.match(ui,/addNav\('shield','Safety & privacy',onSafety\)/);
+ const safety=app.split('function safetyDialog()')[1].split('async function closeSpace')[0];
+ assert.match(safety,/New messages and media are not end-to-end encrypted/);
+ assert.match(safety,/Authorized service operators may access them/);
+ assert.match(safety,/href="\/privacy"/);
+ assert.match(safety,/href="\/security"/);
+ assert.match(safety,/Report, block & close/);
+});
